@@ -33,6 +33,8 @@ export default function AccountEditScreen() {
   const [savings, setSavings] = useState(existing?.savings ?? savingsParam === '1');
   const [confirmSavings, setConfirmSavings] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A loan with savings set is a loan from your own savings, not a person.
+  const newTitle = loan ? (savings ? 'savings.newLoan' : 'loans.newPerson') : 'account.new';
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (!isNew && (!existing || existing.deletedAt)) {
@@ -81,7 +83,7 @@ export default function AccountEditScreen() {
 
   return (
     <ScrollView contentContainerStyle={[page.narrow, styles.container]}>
-      <Stack.Screen options={{ title: t(loan ? (isNew ? 'loans.newPerson' : 'loans.edit') : isNew ? 'account.new' : 'account.edit') }} />
+      <Stack.Screen options={{ title: t(isNew ? newTitle : loan && !savings ? 'loans.edit' : 'account.edit') }} />
       <View style={styles.preview}>
         <IconBadge icon={icon} color={color} size={64} />
       </View>
