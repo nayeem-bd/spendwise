@@ -12,7 +12,7 @@ import { applyKey, displayAmountText, evaluateAmount, hasOperator } from '@/comp
 import { useUser } from '@/lib/auth/store';
 import { getDb } from '@/lib/db/client';
 import { defaultRowId } from '@/lib/db/defaults';
-import { carryoverCategoryId, getAccount, listAccounts } from '@/lib/db/repositories/accounts';
+import { carryoverCategoryId, getAccount, isRegular, listAccounts } from '@/lib/db/repositories/accounts';
 import { getCategory } from '@/lib/db/repositories/categories';
 import { memberEmail, sharingSummary } from '@/lib/db/repositories/sharing';
 import { addAttachment, deleteAttachment, listAttachments } from '@/lib/db/repositories/attachments';
@@ -100,9 +100,9 @@ export default function TransactionScreen() {
     ['attachments'],
     [params.id],
   );
-  // Savings accounts only take transfers, unless this row is already on one (e.g. profit added from Savings).
-  const regular = accounts.filter((a) => !a.savings);
-  const entryAccounts = accounts.filter((a) => !a.savings || a.id === accountId);
+  // Savings and loan accounts only take transfers, unless this row is already on one (e.g. profit added from Savings).
+  const regular = accounts.filter(isRegular);
+  const entryAccounts = accounts.filter((a) => isRegular(a) || a.id === accountId);
   // Default to Cash, else the first regular account.
   const selectedAccountId =
     accountId ?? regular.find((a) => a.id === defaultRowId(user.id, 'account', 'cash'))?.id ?? regular[0]?.id ?? accounts[0]?.id ?? null;
@@ -152,8 +152,9 @@ export default function TransactionScreen() {
     haptic('select');
     setType(next);
     setCategoryId(null); // categories are per type
-    // A savings account picked for a transfer isn't offered for expense/income: fall back to the default.
-    if (next !== 'transfer' && accountId !== existing?.accountId && accounts.find((a) => a.id === accountId)?.savings) setAccountId(null);
+    // A savings or loan account picked for a transfer isn't offered for expense/income: fall back to the default.
+    const picked = accounts.find((a) => a.id === accountId);
+    if (next !== 'transfer' && accountId !== existing?.accountId && picked && !isRegular(picked)) setAccountId(null);
   };
 
   const save = () => {

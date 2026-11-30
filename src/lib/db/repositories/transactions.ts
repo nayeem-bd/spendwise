@@ -9,7 +9,7 @@ import { newId } from '../id';
 import { accounts, categories, recurringRules, transactions, type Transaction } from '../schema';
 import type { LocalDb } from '../types';
 import { patchRow, softDeleteRow, upsertRow } from '../write';
-import { touchesSavings } from './accounts';
+import { touchesHidden, touchesLoan, touchesSavings } from './accounts';
 import { deleteAttachmentsOf } from './attachments';
 import { ValidationError } from './validate';
 
@@ -103,8 +103,8 @@ function selectList(db: LocalDb, where: SQL | undefined, limit: number): Transac
 export type ListOptions = {
   month?: string; // 'YYYY-MM'
   limit?: number;
-  /** 'main': hide rows touching a savings account; 'savings': only those; 'all' (default): everything, e.g. CSV. */
-  scope?: 'main' | 'savings' | 'all';
+  /** 'main': hide rows touching a savings or loan account; 'savings' / 'loans': only those; 'all' (default): everything, e.g. CSV. */
+  scope?: 'main' | 'savings' | 'loans' | 'all';
   /** Only rows from or to this account. */
   accountId?: string;
 };
@@ -120,7 +120,7 @@ export function listTransactions(db: LocalDb, options: ListOptions = {}): Transa
     db,
     and(
       range ? between(transactions.occurredOn, range.start, range.end) : undefined,
-      scope === 'main' ? not(touchesSavings) : scope === 'savings' ? touchesSavings : undefined,
+      { main: not(touchesHidden), savings: touchesSavings, loans: touchesLoan, all: undefined }[scope],
       accountId ? or(eq(transactions.accountId, accountId), eq(transactions.toAccountId, accountId)) : undefined,
     ),
     limit,

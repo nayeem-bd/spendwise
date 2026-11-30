@@ -27,9 +27,10 @@ export default function SavingsScreen() {
   const name = useDisplayName();
   const user = useUser();
   const theme = useTheme();
-  const accounts = useLocalQuery((db) => listAccountsWithBalance(db, true), ['accounts', 'transactions']);
+  const accounts = useLocalQuery((db) => listAccountsWithBalance(db, 'savings'), ['accounts', 'transactions']);
   const [filter, setFilter] = useState<string | null>(null);
-  const selected = accounts.find((a) => a.id === filter)?.id ?? null; // drops a filter whose account was deleted
+  const picked = accounts.find((a) => a.id === filter);
+  const selected = picked?.id ?? null; // drops a filter whose account was deleted
   const sections = useLocalQuery(
     (db) => groupByDay(listTransactions(db, { scope: 'savings', accountId: selected ?? undefined })),
     ['transactions', 'categories', 'accounts'],
@@ -37,9 +38,10 @@ export default function SavingsScreen() {
   );
   // Your money: savings others shared with you count in their total, not yours.
   const total = addPoisha(...accounts.filter((a) => a.userId === user.id).map((a) => a.balance));
-  const target = selected ?? accounts[0]?.id;
+  const target = picked ?? accounts.find((a) => !a.loan) ?? accounts[0];
   const add = (params: Record<string, string>) => router.push({ pathname: '/transaction/[id]', params: { id: 'new', ...params } });
-  const newAccount = () => router.push({ pathname: '/accounts/[id]', params: { id: 'new', savings: '1' } });
+  const newAccount = (loan?: boolean) =>
+    router.push({ pathname: '/accounts/[id]', params: { id: 'new', savings: '1', ...(loan && { loan: '1' }) } });
 
   const header = (
     <>
@@ -53,15 +55,18 @@ export default function SavingsScreen() {
       </View>
       {target && (
         <View style={styles.actions}>
-          <Button mode="contained-tonal" icon="arrow-down" onPress={() => add({ type: 'transfer', toAccountId: target })}>
-            {t('savings.deposit')}
+          {/* A loan from savings: Withdraw borrows (balance goes below zero), Deposit repays. */}
+          <Button mode="contained-tonal" icon="arrow-down" onPress={() => add({ type: 'transfer', toAccountId: target.id })}>
+            {target.loan ? t('savings.repay') : t('savings.deposit')}
           </Button>
-          <Button mode="contained-tonal" icon="arrow-up" onPress={() => add({ type: 'transfer', accountId: target })}>
-            {t('savings.withdraw')}
+          <Button mode="contained-tonal" icon="arrow-up" onPress={() => add({ type: 'transfer', accountId: target.id })}>
+            {target.loan ? t('savings.borrow') : t('savings.withdraw')}
           </Button>
-          <Button mode="contained-tonal" icon="plus" onPress={() => add({ type: 'income', accountId: target })}>
-            {t('savings.profit')}
-          </Button>
+          {!target.loan && (
+            <Button mode="contained-tonal" icon="plus" onPress={() => add({ type: 'income', accountId: target.id })}>
+              {t('savings.profit')}
+            </Button>
+          )}
         </View>
       )}
       <Section title={t('savings.accounts')} separators>
@@ -71,16 +76,22 @@ export default function SavingsScreen() {
             key={a.id}
             title={name(a.id, a.name)}
             left={() => <View style={styles.icon}><IconBadge icon={a.icon} color={a.color} /></View>}
-            right={() => <Text style={styles.balance}>{f.money(a.balance)}</Text>}
+            right={() => <Text style={styles.balance}>{a.loan ? f.loan(a.balance) : f.money(a.balance)}</Text>}
             onPress={() => router.push({ pathname: '/accounts/[id]', params: { id: a.id } })}
           />
         ))}
-        <List.Item title={t('savings.newAccount')} left={() => <List.Icon icon="plus" style={styles.icon} />} onPress={newAccount} />
+        <List.Item title={t('savings.newAccount')} left={() => <List.Icon icon="plus" style={styles.icon} />} onPress={() => newAccount()} />
+        <List.Item
+          title={t('savings.newLoan')}
+          description={t('savings.newLoanHint')}
+          left={() => <List.Icon icon="handshake" style={styles.icon} />}
+          onPress={() => newAccount(true)}
+        />
       </Section>
       {accounts.length > 1 && (
         <View style={styles.chips}>
           <Chip selected={selected === null} showSelectedOverlay onPress={() => setFilter(null)}>
-            {t('savings.all')}
+            {t('common.all')}
           </Chip>
           {accounts.map((a) => (
             <Chip key={a.id} selected={a.id === selected} showSelectedOverlay onPress={() => setFilter(a.id)}>
@@ -91,7 +102,7 @@ export default function SavingsScreen() {
       )}
       {accounts.length > 0 && (
         <Text variant="labelLarge" style={[styles.historyTitle, { color: theme.colors.onSurfaceVariant }]}>
-          {t('savings.history')}
+          {t('common.history')}
         </Text>
       )}
     </>

@@ -145,7 +145,7 @@ describe('account balances are computed from transactions', () => {
     deleteTransaction(db, deleted.id);
     saveTransaction(db, USER, expense({ accountId: bkash(), amount: p(700) }));
 
-    const balances = Object.fromEntries(listAccountsWithBalance(db, false).map((a) => [a.name, a.balance]));
+    const balances = Object.fromEntries(listAccountsWithBalance(db, 'regular').map((a) => [a.name, a.balance]));
     expect(balances).toEqual({ Cash: 0, bKash: -700, Bank: 0, Wallet: 100000 - 25050 + 500000 });
   });
 
@@ -157,14 +157,34 @@ describe('account balances are computed from transactions', () => {
   it('savings accounts are listed apart, and do not count as the last regular account', () => {
     const dps = createAccount(db, USER, { name: 'DPS', initialBalance: p(0), icon: 'piggy-bank', color: '#000', savings: true });
     saveTransaction(db, USER, { type: 'transfer', amount: p(500000), accountId: cash(), toAccountId: dps.id, note: null, occurredOn: '2026-10-05' });
-    expect(listAccountsWithBalance(db, true).map((a) => [a.name, a.balance])).toEqual([['DPS', 500000]]);
-    expect(listAccountsWithBalance(db, false).map((a) => a.name)).not.toContain('DPS');
+    expect(listAccountsWithBalance(db, 'savings').map((a) => [a.name, a.balance])).toEqual([['DPS', 500000]]);
+    expect(listAccountsWithBalance(db, 'regular').map((a) => a.name)).not.toContain('DPS');
 
     const [first, ...rest] = listAccounts(db).filter((a) => !a.savings);
     rest.forEach((a) => deleteAccount(db, a.id));
     expect(() => deleteAccount(db, first!.id)).toThrow('You need at least one account');
     expect(() => updateAccount(db, first!.id, { savings: true })).toThrow('You need at least one account');
     deleteAccount(db, dps.id); // savings accounts can always go
+  });
+  it('a savings account turns back into a regular one, and a regular one into savings while another regular remains', () => {
+    const dps = createAccount(db, USER, { name: 'DPS', initialBalance: p(100), icon: 'piggy-bank', color: '#000', savings: true });
+    updateAccount(db, dps.id, { savings: false });
+    expect(listAccountsWithBalance(db, 'regular').map((a) => a.name)).toContain('DPS');
+    updateAccount(db, bkash(), { savings: true });
+    expect(listAccountsWithBalance(db, 'savings').map((a) => a.id)).toEqual([bkash()]);
+  });
+  it('loan accounts do not count as the last regular account', () => {
+    const rahim = createAccount(db, USER, { name: 'Rahim', initialBalance: p(0), icon: 'handshake', color: '#000', loan: true });
+    const [first, ...rest] = listAccounts(db).filter((a) => !a.loan);
+    rest.forEach((a) => deleteAccount(db, a.id));
+    expect(() => deleteAccount(db, first!.id)).toThrow('You need at least one account');
+    expect(() => updateAccount(db, first!.id, { loan: true })).toThrow('You need at least one account');
+    expect(() => updateAccount(db, first!.id, { savings: true })).toThrow('You need at least one account');
+    // The account form always sends `savings`: saving a loan (from savings or not) must not trip the rule.
+    const dpsLoan = createAccount(db, USER, { name: 'DPS loan', initialBalance: p(0), icon: 'handshake', color: '#000', savings: true, loan: true });
+    expect(updateAccount(db, dpsLoan.id, { name: 'DPS loan 2', savings: true })).toMatchObject({ savings: true, loan: true });
+    expect(updateAccount(db, rahim.id, { name: 'Rahim 2', savings: false })).toMatchObject({ savings: false, loan: true });
+    deleteAccount(db, rahim.id);
   });
 });
 
@@ -209,7 +229,7 @@ describe('transfers', () => {
   it('moves money between accounts without changing the total', () => {
     saveTransaction(db, USER, { ...expense({ amount: p(100000) }), type: 'income', categoryId: salary() });
     transfer(30000);
-    const balances = Object.fromEntries(listAccountsWithBalance(db, false).map((a) => [a.name, a.balance]));
+    const balances = Object.fromEntries(listAccountsWithBalance(db, 'regular').map((a) => [a.name, a.balance]));
     expect(balances).toEqual({ Bank: 0, Cash: 70000, bKash: 30000 });
   });
 

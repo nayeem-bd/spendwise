@@ -180,7 +180,7 @@ describeIf('sync against local Supabase', () => {
     await sync(member);
     await sync(owner);
     expect(listTransactions(owner.db).map((t) => t.note).sort()).toEqual(['member rickshaw', 'owner groceries']);
-    expect(listAccountsWithBalance(owner.db, false).find((a) => a.id === sharedCash)?.balance).toBe(-105000);
+    expect(listAccountsWithBalance(owner.db, 'regular').find((a) => a.id === sharedCash)?.balance).toBe(-105000);
 
     expect((await member.client.rpc('leave_account', { p_account: sharedCash })).error).toBeNull();
     await sync(member);
@@ -201,7 +201,7 @@ describeIf('sync against local Supabase', () => {
     });
     await sync(phoneA);
     await sync(phoneB);
-    expect(listAccountsWithBalance(phoneB.db, true).map((a) => [a.name, a.balance])).toEqual([['DPS', 9900]]);
+    expect(listAccountsWithBalance(phoneB.db, 'savings').map((a) => [a.name, a.balance])).toEqual([['DPS', 9900]]);
     expect(monthTotals(phoneB.db, '2025-03').income).toBe(0);
   });
 

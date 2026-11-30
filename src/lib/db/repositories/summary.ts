@@ -3,14 +3,14 @@ import { and, between, count, desc, eq, isNotNull, isNull, max, not, sql, sum } 
 import { addMonths, monthOf, monthRange } from '@/utils/date';
 import { addPoisha, type Poisha } from '@/utils/money';
 
-import { accounts, categories, transactions } from '../schema';
-import { touchesSavings } from './accounts';
+import { categories, transactions } from '../schema';
+import { isHiddenAccount, touchesHidden } from './accounts';
 import type { LocalDb } from '../types';
 
 // Totals are always computed from transactions, never stored.
-// Rows on savings accounts (DPS, emergency fund…) are left out of every total.
+// Rows on savings accounts (DPS, emergency fund…) and loans are left out of every total.
 
-/** `saved`: net money moved from regular wallets into savings accounts. `balance` is what's left after it. */
+/** `saved`: net money moved from regular wallets into savings accounts and loans. `balance` is what's left after it. */
 export type MonthTotals = { income: Poisha; expense: Poisha; saved: Poisha; balance: Poisha };
 
 export type CategoryTotal = {
@@ -24,7 +24,7 @@ export type CategoryTotal = {
 
 const inMonth = (month: string) => {
   const { start, end } = monthRange(month);
-  return and(isNull(transactions.deletedAt), between(transactions.occurredOn, start, end), not(touchesSavings));
+  return and(isNull(transactions.deletedAt), between(transactions.occurredOn, start, end), not(touchesHidden));
 };
 
 export function monthTotals(db: LocalDb, month: string): MonthTotals {
@@ -41,17 +41,14 @@ export function monthTotals(db: LocalDb, month: string): MonthTotals {
   return { income, expense, saved, balance: addPoisha(income, -expense as Poisha, -saved as Poisha) };
 }
 
-const isSavings = (accountId: typeof transactions.accountId | typeof transactions.toAccountId) =>
-  sql`exists (select 1 from ${accounts} where ${accounts.id} = ${accountId} and ${accounts.savings} = 1)`;
-
-/** Transfers into savings minus transfers back out. Not expenses, but the money is no longer left to spend. */
+/** Transfers into savings or loans minus transfers back out (lending lowers it, borrowing raises it). Not expenses, but the money is no longer left to spend. */
 function savedInMonth(db: LocalDb, month: string): Poisha {
   const { start, end } = monthRange(month);
   const row = db
     .select({
       total: sql<number>`coalesce(sum(case
-        when ${isSavings(transactions.toAccountId)} and not ${isSavings(transactions.accountId)} then ${transactions.amount}
-        when ${isSavings(transactions.accountId)} and not ${isSavings(transactions.toAccountId)} then -${transactions.amount}
+        when ${isHiddenAccount(transactions.toAccountId)} and not ${isHiddenAccount(transactions.accountId)} then ${transactions.amount}
+        when ${isHiddenAccount(transactions.accountId)} and not ${isHiddenAccount(transactions.toAccountId)} then -${transactions.amount}
         else 0 end), 0)`.mapWith(Number),
     })
     .from(transactions)
@@ -91,7 +88,7 @@ export function monthlyTrend(db: LocalDb, endMonth: string, count = 6): MonthPoi
   const rows = db
     .select({ month, type: transactions.type, total: sum(transactions.amount).mapWith(Number) })
     .from(transactions)
-    .where(and(isNull(transactions.deletedAt), between(transactions.occurredOn, start, end), not(touchesSavings)))
+    .where(and(isNull(transactions.deletedAt), between(transactions.occurredOn, start, end), not(touchesHidden)))
     .groupBy(month, transactions.type)
     .all();
   return months.map((m) => {

@@ -59,6 +59,8 @@ export function toServerRow(table: SyncedTableName, local: LocalRow): ServerRow 
 export function fromServerRow(table: SyncedTableName, server: ServerRow): LocalRow {
   const out: Record<string, unknown> = {};
   for (const [key, column] of Object.entries(getTableColumns(syncedTables[table]))) {
+    // A column the server doesn't have yet (cloud migration not pushed): keep the local value / column default.
+    if (!(column.name in server)) continue;
     let value = server[column.name] ?? null;
     if (value !== null && MONEY_COLUMNS[table].includes(key)) value = takaToPoisha(value);
     else if (value !== null && TIMESTAMP_COLUMNS.has(key)) value = new Date(value as string).toISOString();

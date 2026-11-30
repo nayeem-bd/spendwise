@@ -4,7 +4,7 @@ import type { Poisha } from '@/utils/money';
 import { defaultRowId } from '../defaults';
 import { seedDefaults } from '../seed';
 import type { LocalDb } from '../types';
-import { createAccount } from './accounts';
+import { createAccount, listAccountsWithBalance } from './accounts';
 import { deleteCategory } from './categories';
 import { categoryComparison, dailyExpense, expenseByCategory, frequentNotes, monthlyTrend, monthTotals, spendingPace } from './summary';
 import { deleteTransaction, listTransactions, saveTransaction, type EntryInput } from './transactions';
@@ -13,6 +13,7 @@ const USER = '11111111-1111-1111-1111-111111111111';
 const food = defaultRowId(USER, 'category', 'food');
 const transport = defaultRowId(USER, 'category', 'transport');
 const salary = defaultRowId(USER, 'category', 'salary');
+const cash = defaultRowId(USER, 'account', 'cash');
 
 let db: LocalDb;
 const add = (type: 'expense' | 'income', amount: number, categoryId: string, occurredOn = '2026-10-15') =>
@@ -20,7 +21,7 @@ const add = (type: 'expense' | 'income', amount: number, categoryId: string, occ
     type,
     amount: amount as Poisha,
     categoryId,
-    accountId: defaultRowId(USER, 'account', 'cash'),
+    accountId: cash,
     note: null,
     occurredOn,
   } satisfies EntryInput);
@@ -120,7 +121,6 @@ it('spendingPace averages the days so far and is only for the current month', ()
 });
 
 describe('savings accounts', () => {
-  const cash = defaultRowId(USER, 'account', 'cash');
   let dps: string;
   beforeEach(() => {
     dps = createAccount(db, USER, { name: 'DPS', initialBalance: 0 as Poisha, icon: 'piggy-bank', color: '#000', savings: true }).id;
@@ -156,5 +156,34 @@ describe('savings accounts', () => {
     expect(count('all')).toBe(7);
     expect(listTransactions(db, { accountId: dps }).length).toBe(3);
     expect(listTransactions(db, { accountId: cash, scope: 'main' }).length).toBe(6); // all months, minus the DPS transfer
+  });
+});
+
+describe('loans', () => {
+  const transfer = (amount: number, accountId: string, toAccountId: string, occurredOn = '2026-10-10') =>
+    saveTransaction(db, USER, { type: 'transfer', amount: amount as Poisha, accountId, toAccountId, note: null, occurredOn });
+  let rahim: string;
+  beforeEach(() => {
+    rahim = createAccount(db, USER, { name: 'Rahim', initialBalance: 0 as Poisha, icon: 'handshake', color: '#000', loan: true }).id;
+  });
+
+  it('lending leaves income and expense alone, lowers the balance; being paid back raises it', () => {
+    transfer(500000, cash, rahim);
+    transfer(200000, rahim, cash, '2026-10-20');
+    expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, expense: 60050, saved: 300000, balance: 5000000 - 60050 - 300000 });
+    expect(listAccountsWithBalance(db, 'loans').map((a) => [a.name, a.balance])).toEqual([['Rahim', 300000]]);
+    expect(listAccountsWithBalance(db, 'regular').map((a) => a.name)).not.toContain('Rahim');
+    expect(listTransactions(db, { scope: 'loans' }).length).toBe(2);
+    expect(listTransactions(db, { scope: 'main', month: '2026-10' }).length).toBe(4);
+  });
+
+  it('borrowing from savings raises the balance and lowers the savings total', () => {
+    const dps = createAccount(db, USER, { name: 'DPS', initialBalance: 1000000 as Poisha, icon: 'piggy-bank', color: '#000', savings: true }).id;
+    const dpsLoan = createAccount(db, USER, { name: 'DPS loan', initialBalance: 0 as Poisha, icon: 'handshake', color: '#000', savings: true, loan: true }).id;
+    transfer(400000, dpsLoan, cash);
+    expect(monthTotals(db, '2026-10')).toMatchObject({ expense: 60050, saved: -400000, balance: 5000000 - 60050 + 400000 });
+    const savings = Object.fromEntries(listAccountsWithBalance(db, 'savings').map((a) => [a.id, a.balance]));
+    expect(savings).toEqual({ [dps]: 1000000, [dpsLoan]: -400000 });
+    expect(listAccountsWithBalance(db, 'loans').map((a) => a.id)).toEqual([rahim, dpsLoan]);
   });
 });

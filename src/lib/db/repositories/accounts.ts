@@ -1,4 +1,4 @@
-import { and, asc, count, eq, getTableColumns, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, isNull, lte, not, notInArray, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 
 import type { Poisha } from '@/utils/money';
 
@@ -9,18 +9,36 @@ import type { LocalDb } from '../types';
 import { patchRow, softDeleteRow, upsertRow } from '../write';
 import { requireName, ValidationError } from './validate';
 
-export type AccountInput = { name: string; initialBalance: Poisha; icon: string; color: string; savings?: boolean };
+export type AccountInput = { name: string; initialBalance: Poisha; icon: string; color: string; savings?: boolean; loan?: boolean };
 export type AccountWithBalance = Account & { balance: Poisha };
 
 const notDeleted = isNull(accounts.deletedAt);
 
+const touches = (flag: SQL) =>
+  sql`exists (select 1 from ${accounts} where ${flag} and ${accounts.id} in (${transactions.accountId}, ${transactions.toAccountId}))`;
+
+/** Savings and loan accounts: kept out of income/expense totals, budgets and the main lists. */
+const hiddenFlag = sql`(${accounts.savings} = 1 or ${accounts.loan} = 1)`;
+
+export const isRegular = (a: Partial<Pick<Account, 'savings' | 'loan'>> | undefined) => !!a && !a.savings && !a.loan;
+
+export const isHiddenAccount = (accountId: SQL | AnyColumn) =>
+  sql`exists (select 1 from ${accounts} where ${accounts.id} = ${accountId} and ${hiddenFlag})`;
+
 /**
  * True when the transaction's account or destination is a savings account (DPS,
- * FDR, emergency fund…). Those rows stay out of income/expense totals and the
+ * FDR, emergency fund…) or a loan. Those rows stay out of income/expense totals and the
  * main lists. `not exists` keeps rows whose account_id is null in the main view.
  */
-export const touchesSavings = sql`exists (select 1 from ${accounts} where ${accounts.savings} = 1
-  and ${accounts.id} in (${transactions.accountId}, ${transactions.toAccountId}))`;
+export const touchesHidden = touches(hiddenFlag);
+export const touchesSavings = touches(sql`${accounts.savings} = 1`);
+/** A person you lend to or borrow from, or a loan from your savings. */
+export const touchesLoan = touches(sql`${accounts.loan} = 1`);
+
+export type AccountKind = 'regular' | 'savings' | 'loans';
+
+const ofKind = (kind: AccountKind) =>
+  ({ regular: not(hiddenFlag), savings: eq(accounts.savings, true), loans: eq(accounts.loan, true) })[kind];
 
 export function listAccounts(db: LocalDb): Account[] {
   return db
@@ -38,10 +56,10 @@ export function listAccounts(db: LocalDb): Account[] {
 export const carryoverCategoryId = (userId: string) => defaultRowId(userId, 'category', 'carryover');
 
 /**
- * Balances are computed from transactions, never stored. `savings` picks savings or regular accounts.
+ * Balances are computed from transactions, never stored. `kind` picks regular, savings or loan accounts.
  * `asOf` ('YYYY-MM-DD') gives the balance at the end of that day.
  */
-export function listAccountsWithBalance(db: LocalDb, savings: boolean, asOf?: string): AccountWithBalance[] {
+export function listAccountsWithBalance(db: LocalDb, kind: AccountKind, asOf?: string): AccountWithBalance[] {
   // Carryover rows on an account are written by its owner, so each owner's category id covers them.
   const owners = db.selectDistinct({ userId: accounts.userId }).from(accounts).all();
   const carryover = owners.map((o) => carryoverCategoryId(o.userId));
@@ -62,7 +80,7 @@ export function listAccountsWithBalance(db: LocalDb, savings: boolean, asOf?: st
         sql`(${transactions.accountId} = ${accounts.id} or ${transactions.toAccountId} = ${accounts.id})`,
       ),
     )
-    .where(and(notDeleted, eq(accounts.archived, false), eq(accounts.savings, savings)))
+    .where(and(notDeleted, eq(accounts.archived, false), ofKind(kind)))
     .groupBy(accounts.id)
     .orderBy(asc(accounts.createdAt), asc(accounts.name))
     .all() as AccountWithBalance[];
@@ -82,11 +100,13 @@ export function createAccount(db: LocalDb, userId: string, input: AccountInput):
     color: input.color,
     archived: false,
     savings: input.savings ?? false,
+    loan: input.loan ?? false,
   });
 }
 
 export function updateAccount(db: LocalDb, id: string, input: Partial<AccountInput>): Account {
-  if (input.savings && !getAccount(db, id)?.savings) requireAnotherRegular(db);
+  // Turning the last regular account into savings or a loan would leave none for expenses.
+  if (!isRegular(input) && isRegular(getAccount(db, id))) requireAnotherRegular(db);
   return patchRow(db, accounts, id, {
     ...input,
     ...(input.name !== undefined && { name: requireName(input.name) }),
@@ -98,13 +118,14 @@ function requireAnotherRegular(db: LocalDb): void {
   const regular = db
     .select({ n: count() })
     .from(accounts)
-    .where(and(notDeleted, eq(accounts.archived, false), eq(accounts.savings, false)))
+    .where(and(notDeleted, eq(accounts.archived, false), ofKind('regular')))
     .get();
   if ((regular?.n ?? 0) <= 1) throw new ValidationError('You need at least one account');
 }
 
 /** Soft delete. The last regular account can't be deleted: transactions need one. */
 export function deleteAccount(db: LocalDb, id: string): void {
-  if (!getAccount(db, id)?.savings) requireAnotherRegular(db);
+  const account = getAccount(db, id);
+  if (!account || isRegular(account)) requireAnotherRegular(db);
   softDeleteRow(db, accounts, id);
 }
