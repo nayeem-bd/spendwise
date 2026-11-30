@@ -1,0 +1,1 @@
+ALTER TABLE `accounts` ADD `loan` integer DEFAULT false NOT NULL;

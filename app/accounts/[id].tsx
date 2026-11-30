@@ -17,7 +17,7 @@ import { parseTaka, poishaToInput, ZERO } from '@/utils/money';
 import { page } from '@/components/layout';
 
 export default function AccountEditScreen() {
-  const { id, savings: savingsParam } = useLocalSearchParams<{ id: string; savings?: string }>();
+  const { id, savings: savingsParam, loan: loanParam } = useLocalSearchParams<{ id: string; savings?: string; loan?: string }>();
   const user = useUser();
   const { t } = useT();
   const theme = useTheme();
@@ -27,7 +27,8 @@ export default function AccountEditScreen() {
 
   const [name, setName] = useState(existing?.name ?? '');
   const [balanceText, setBalanceText] = useState(existing ? poishaToInput(existing.initialBalance) : '');
-  const [icon, setIcon] = useState(existing?.icon ?? 'wallet');
+  const loan = existing?.loan ?? loanParam === '1'; // set when created from Loans or Savings, never changed
+  const [icon, setIcon] = useState(existing?.icon ?? (loan ? 'handshake' : 'wallet'));
   const [color, setColor] = useState(existing?.color ?? COLORS[6]!);
   const [savings, setSavings] = useState(existing?.savings ?? savingsParam === '1');
   const [confirmSavings, setConfirmSavings] = useState(false);
@@ -60,7 +61,7 @@ export default function AccountEditScreen() {
     }
     try {
       const db = getDb();
-      if (isNew) createAccount(db, user.id, { name, initialBalance, icon, color, savings });
+      if (isNew) createAccount(db, user.id, { name, initialBalance, icon, color, savings, loan });
       else updateAccount(db, id, { name, initialBalance, icon, color, savings });
       goBack();
     } catch (e) {
@@ -80,33 +81,38 @@ export default function AccountEditScreen() {
 
   return (
     <ScrollView contentContainerStyle={[page.narrow, styles.container]}>
-      <Stack.Screen options={{ title: isNew ? t('account.new') : t('account.edit') }} />
+      <Stack.Screen options={{ title: t(loan ? (isNew ? 'loans.newPerson' : 'loans.edit') : isNew ? 'account.new' : 'account.edit') }} />
       <View style={styles.preview}>
         <IconBadge icon={icon} color={color} size={64} />
       </View>
       {/* autoComplete off: Safari otherwise offers the user's contact name, and the bubble lingers on later screens. */}
       <TextInput label={t('common.name')} mode="outlined" value={name} onChangeText={setName} maxLength={40} autoComplete="off" />
-      <TextInput
-        label={t('account.startingBalance')}
-        mode="outlined"
-        value={balanceText}
-        onChangeText={setBalanceText}
-        keyboardType="decimal-pad"
-        placeholder="0"
-      />
-      <List.Item
-        title={t('account.savings')}
-        description={t('account.savingsHint')}
-        descriptionNumberOfLines={3}
-        right={() => (
-          <Switch
-            value={savings}
-            // Existing account: its past rows move in or out of the totals, so ask first.
-            onValueChange={(v) => (isNew ? setSavings(v) : setConfirmSavings(true))}
+      {/* Loans start at zero: Give / Receive (or Borrow / Repay) record the money. */}
+      {!loan && (
+        <>
+          <TextInput
+            label={t('account.startingBalance')}
+            mode="outlined"
+            value={balanceText}
+            onChangeText={setBalanceText}
+            keyboardType="decimal-pad"
+            placeholder="0"
           />
-        )}
-        style={styles.switchRow}
-      />
+          <List.Item
+            title={t('account.savings')}
+            description={t('account.savingsHint')}
+            descriptionNumberOfLines={3}
+            right={() => (
+              <Switch
+                value={savings}
+                // Existing account: its past rows move in or out of the totals, so ask first.
+                onValueChange={(v) => (isNew ? setSavings(v) : setConfirmSavings(true))}
+              />
+            )}
+            style={styles.switchRow}
+          />
+        </>
+      )}
       <Text variant="titleSmall">{t('common.icon')}</Text>
       <IconPicker icons={ACCOUNT_ICONS} value={icon} color={color} onChange={setIcon} />
       <Text variant="titleSmall">{t('common.colour')}</Text>

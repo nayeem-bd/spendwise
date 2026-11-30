@@ -117,6 +117,13 @@ export default function SettingsScreen() {
           right={chevron}
           onPress={() => router.push('/savings')}
         />
+        <List.Item
+          title={t('loans.title')}
+          description={t('loans.hint')}
+          left={rowIcon('handshake', '#6D4C41')}
+          right={chevron}
+          onPress={() => router.push('/loans')}
+        />
         <JoinSharedAccount left={rowIcon('account-multiple-plus', '#00897B')} />
         <List.Item
           title={t('recurring.title')}

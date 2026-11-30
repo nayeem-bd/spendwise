@@ -6,6 +6,7 @@ import m0001 from './0001_local_meta.sql';
 import m0002 from './0002_attachments.sql';
 import m0003 from './0003_account_members.sql';
 import m0004 from './0004_savings_accounts.sql';
+import m0005 from './0005_loan_accounts.sql';
 
   export default {
     journal,
@@ -14,7 +15,8 @@ import m0004 from './0004_savings_accounts.sql';
 m0001,
 m0002,
 m0003,
-m0004
+m0004,
+m0005
     }
   }
   

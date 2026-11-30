@@ -63,13 +63,13 @@ isOneToOne: false
                   ]
                 },"accounts": {
                   Row: {
-                    "archived": boolean,"color": string | null,"created_at": string,"deleted_at": string | null,"icon": string | null,"id": string,"initial_balance": number,"name": string,"savings": boolean,"server_seq": number | null,"updated_at": string,"user_id": string
+                    "archived": boolean,"color": string | null,"created_at": string,"deleted_at": string | null,"icon": string | null,"id": string,"initial_balance": number,"loan": boolean,"name": string,"savings": boolean,"server_seq": number | null,"updated_at": string,"user_id": string
                   }
                   Insert: {
-                    "archived"?: boolean,"color"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"icon"?: string | null,"id"?: string,"initial_balance"?: number,"name": string,"savings"?: boolean,"server_seq"?: number | null,"updated_at"?: string,"user_id": string
+                    "archived"?: boolean,"color"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"icon"?: string | null,"id"?: string,"initial_balance"?: number,"loan"?: boolean,"name": string,"savings"?: boolean,"server_seq"?: number | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "archived"?: boolean,"color"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"icon"?: string | null,"id"?: string,"initial_balance"?: number,"name"?: string,"savings"?: boolean,"server_seq"?: number | null,"updated_at"?: string,"user_id"?: string
+                    "archived"?: boolean,"color"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"icon"?: string | null,"id"?: string,"initial_balance"?: number,"loan"?: boolean,"name"?: string,"savings"?: boolean,"server_seq"?: number | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     

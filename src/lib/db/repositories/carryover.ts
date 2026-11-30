@@ -34,7 +34,7 @@ export function carryOverBalances(db: LocalDb, userId: string, month: string): n
 
   const occurredOn = monthRange(month).start;
   let count = 0;
-  for (const account of listAccountsWithBalance(db, false, monthRange(addMonths(month, -1)).end)) {
+  for (const account of listAccountsWithBalance(db, 'regular', monthRange(addMonths(month, -1)).end)) {
     if (account.userId !== userId) continue; // a co-member's shared wallet is theirs to carry over
     const id = uuidv5(`carryover:${account.id}:${month}`, userId);
     if (account.balance > 0) {

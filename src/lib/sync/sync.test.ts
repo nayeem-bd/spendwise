@@ -1,4 +1,5 @@
 import { defaultRowId } from '@/lib/db/defaults';
+import { createAccount, getAccount, listAccountsWithBalance, updateAccount } from '@/lib/db/repositories/accounts';
 import { createCategory } from '@/lib/db/repositories/categories';
 import { deleteTransaction, getTransaction, listTransactions, saveTransaction, type EntryInput } from '@/lib/db/repositories/transactions';
 import { outbox } from '@/lib/db/schema';
@@ -8,6 +9,8 @@ import { FakeServer } from '@/test/fakeServer';
 import { createTestDb } from '@/test/testDb';
 import type { Poisha } from '@/utils/money';
 
+import { applyServerRows } from './apply';
+import { toServerRow } from './mapping';
 import { pullAll } from './pull';
 import { pushAll } from './push';
 
@@ -205,4 +208,46 @@ it('pushes parents before children and in batches', async () => {
   expect(server.pushCalls.map((c) => c.length)).toEqual([2, 2, 2]);
   expect(server.pushCalls[0]?.map((c) => c.table)).toEqual(['categories', 'transactions']);
   expect(listTransactions(phoneA).every((t) => t.serverSeq !== null)).toBe(true);
+});
+
+describe('savings and loan accounts across devices', () => {
+  const cash = defaultRowId(USER, 'account', 'cash');
+
+  it('a loan made offline reaches the other phone with its flag, and stays out of its totals', async () => {
+    const rahim = createAccount(phoneA, USER, { name: 'Rahim', initialBalance: p(0), icon: 'handshake', color: '#000', loan: true });
+    saveTransaction(phoneA, USER, { type: 'transfer', amount: p(500000), accountId: cash, toAccountId: rahim.id, note: null, occurredOn: '2026-10-05' });
+    await sync(phoneA);
+    await sync(phoneB);
+    expect(getAccount(phoneB, rahim.id)).toMatchObject({ loan: true, savings: false });
+    expect(listAccountsWithBalance(phoneB, 'loans').map((a) => a.balance)).toEqual([500000]);
+    expect(listTransactions(phoneB, { scope: 'main' })).toHaveLength(0);
+  });
+
+  it('switching regular -> savings -> regular offline syncs each way', async () => {
+    const bkash = defaultRowId(USER, 'account', 'bkash');
+    await sync(phoneA);
+    await sync(phoneB);
+    tick();
+    updateAccount(phoneA, bkash, { savings: true });
+    await sync(phoneA);
+    await sync(phoneB);
+    expect(getAccount(phoneB, bkash)?.savings).toBe(true);
+    tick();
+    updateAccount(phoneB, bkash, { savings: false });
+    await sync(phoneB);
+    await sync(phoneA);
+    expect(getAccount(phoneA, bkash)?.savings).toBe(false);
+  });
+
+  it('a server row without `loan` (cloud not migrated yet) neither breaks pull nor clears the local flag', () => {
+    const rahim = createAccount(phoneA, USER, { name: 'Rahim', initialBalance: p(0), icon: 'handshake', color: '#000', loan: true });
+    const { loan: _loan, ...row } = toServerRow('accounts', rahim);
+    phoneA.transaction((tx) => {
+      tx.delete(outbox).run();
+      applyServerRows(tx, 'accounts', [{ ...row, name: 'Rahim 2' }]);
+    });
+    expect(getAccount(phoneA, rahim.id)).toMatchObject({ name: 'Rahim 2', loan: true });
+    phoneB.transaction((tx) => applyServerRows(tx, 'accounts', [row])); // new on this phone: column default
+    expect(getAccount(phoneB, rahim.id)?.loan).toBe(false);
+  });
 });

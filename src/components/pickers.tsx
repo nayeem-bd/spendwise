@@ -10,7 +10,7 @@ export const CATEGORY_ICONS = [
   'gift', 'heart', 'briefcase', 'store', 'laptop', 'cash', 'bank', 'hand-coin', 'dots-horizontal',
 ];
 
-export const ACCOUNT_ICONS = ['cash', 'wallet', 'bank', 'cellphone', 'credit-card', 'piggy-bank', 'safe', 'briefcase'];
+export const ACCOUNT_ICONS = ['cash', 'wallet', 'bank', 'cellphone', 'credit-card', 'piggy-bank', 'safe', 'briefcase', 'account', 'handshake'];
 
 export const COLORS = [
   '#EF6C00', '#E53935', '#D81B60', '#8E24AA', '#5E35B1', '#3949AB', '#1E88E5', '#00ACC1',

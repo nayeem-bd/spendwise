@@ -34,6 +34,8 @@ export const accounts = sqliteTable('accounts', {
   archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
   /** DPS, FDR, emergency fund…: its rows are left out of income/expense totals. */
   savings: integer('savings', { mode: 'boolean' }).notNull().default(false),
+  /** A person you lend to / borrow from (with savings: a loan from your savings). Balance > 0: they owe you. */
+  loan: integer('loan', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const categories = sqliteTable('categories', {

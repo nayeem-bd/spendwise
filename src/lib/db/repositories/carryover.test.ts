@@ -38,10 +38,10 @@ describe('carryOverBalances', () => {
   });
 
   it('does not change wallet balances and is idempotent', () => {
-    const before = listAccountsWithBalance(db, false);
+    const before = listAccountsWithBalance(db, 'regular');
     carryOverBalances(db, USER, '2026-11');
     carryOverBalances(db, USER, '2026-11');
-    expect(listAccountsWithBalance(db, false)).toEqual(before.map((a) => expect.objectContaining({ id: a.id, balance: a.balance })));
+    expect(listAccountsWithBalance(db, 'regular')).toEqual(before.map((a) => expect.objectContaining({ id: a.id, balance: a.balance })));
     expect(carried()).toHaveLength(1);
     expect(listCategories(db, 'income', USER).some((c) => c.name === 'Carryover')).toBe(false); // hidden from pickers
   });
