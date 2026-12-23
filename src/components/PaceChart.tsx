@@ -93,6 +93,6 @@ function Legend({ color, label, dashed = false }: { color: string; label: string
 const styles = StyleSheet.create({
   summary: { marginBottom: 8 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginTop: 4 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   swatch: { width: 14, height: 3, borderRadius: 2 },
 });

@@ -138,5 +138,5 @@ const styles = StyleSheet.create({
   rowBody: { flex: 1, minWidth: 0, gap: 2 },
   rowEnd: { alignItems: 'flex-end', gap: 2 },
   number: { fontVariant: ['tabular-nums'] },
-  total: { fontWeight: '600' },
+  total: { fontWeight: '500' },
 });

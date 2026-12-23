@@ -70,7 +70,7 @@ export default function AccountsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   total: { paddingHorizontal: 28, paddingTop: 16, paddingBottom: 16, gap: 4 },
-  totalAmount: { fontWeight: '700', fontVariant: ['tabular-nums'] },
+  totalAmount: { fontWeight: '600', fontVariant: ['tabular-nums'] },
   icon: { marginLeft: 16, justifyContent: 'center' },
   balance: { alignSelf: 'center', fontVariant: ['tabular-nums'] },
   list: { paddingBottom: 112 },

@@ -51,7 +51,7 @@ export default function TransactionsScreen() {
             <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
               {f.day(section.day)}
             </Text>
-            <Text variant="labelLarge" style={[styles.number, { color: section.net < 0 ? colors.expense : colors.income }]}>
+            <Text variant="labelLarge" style={[styles.number, { color: section.net > 0 ? colors.income : theme.colors.onSurfaceVariant }]}>
               {section.net > 0 ? '+' : ''}
               {f.money(section.net)}
             </Text>
@@ -72,6 +72,6 @@ export default function TransactionsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   list: { paddingBottom: 16 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 28, paddingTop: 16, paddingBottom: 6 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 28, paddingTop: 16, paddingBottom: 8 },
   number: { fontVariant: ['tabular-nums'] },
 });

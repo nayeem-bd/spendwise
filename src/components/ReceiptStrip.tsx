@@ -115,7 +115,7 @@ function Thumb({ base64, onPress }: { base64: string; onPress: () => void }) {
 const styles = StyleSheet.create({
   container: { gap: 8 },
   row: { gap: 8, alignItems: 'center' },
-  actions: { gap: 6 },
+  actions: { gap: 8 },
   thumb: { width: 72, height: 72, borderRadius: 8 },
   placeholder: { alignItems: 'center', justifyContent: 'center', padding: 4 },
   center: { textAlign: 'center' },

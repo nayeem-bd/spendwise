@@ -138,6 +138,6 @@ function ReauthDialog({ visible, onDismiss }: { visible: boolean; onDismiss: () 
 }
 
 const styles = StyleSheet.create({
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 6 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8 },
   dialog: { gap: 12 },
 });

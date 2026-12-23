@@ -163,7 +163,7 @@ function RowContent({
         <Text
           style={[
             styles.amount,
-            { color: transfer ? theme.colors.onSurfaceVariant : item.type === 'income' ? colors.income : colors.expense },
+            { color: transfer ? theme.colors.onSurfaceVariant : item.type === 'income' ? colors.income : theme.colors.onSurface },
           ]}
         >
           {transfer ? '' : item.type === 'income' ? '+' : '−'}
@@ -183,5 +183,5 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row' },
   action: { width: 76, alignItems: 'center', justifyContent: 'center', gap: 2 },
   actionLabel: { color: '#fff' },
-  amount: { alignSelf: 'center', flexShrink: 0, fontVariant: ['tabular-nums'], fontWeight: '600' },
+  amount: { alignSelf: 'center', flexShrink: 0, fontVariant: ['tabular-nums'], fontWeight: '500' },
 });

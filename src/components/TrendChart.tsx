@@ -49,7 +49,7 @@ export function TrendChart({ data, selected }: { data: MonthPoint[]; selected: s
                 y={HEIGHT - 4}
                 fontSize={11}
                 fontFamily={font}
-                fontWeight={isSelected ? 'bold' : 'normal'}
+                fontWeight={isSelected ? '600' : '400'}
                 textAnchor="middle"
                 fill={theme.colors.onSurface}
               >
@@ -78,6 +78,6 @@ function Legend({ color, label }: { color: string; label: string }) {
 
 const styles = StyleSheet.create({
   legend: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 4 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   swatch: { width: 12, height: 12, borderRadius: 3 },
 });

@@ -27,7 +27,7 @@ export default function TabsLayout() {
         headerRight: () => <SyncBadge />,
         // Flat bars on the screen background, with a bold title, like native tab roots.
         headerShadowVisible: false,
-        headerTitleStyle: { fontSize: 22, fontWeight: '700' },
+        headerTitleStyle: { fontSize: 22, fontWeight: '600' },
         // Phones: bottom bar. Tablets: navigation rail. Desktop: sidebar with labels.
         tabBarPosition: compact ? 'bottom' : 'left',
         tabBarVariant: compact ? 'uikit' : 'material',

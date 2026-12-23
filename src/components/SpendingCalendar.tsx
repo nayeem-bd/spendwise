@@ -67,6 +67,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%`, padding: 2 },
   head: { textAlign: 'center', paddingBottom: 4 },
-  day: { aspectRatio: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', paddingHorizontal: 2 },
+  day: { aspectRatio: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', paddingHorizontal: 2 },
   amount: { fontSize: 11, fontVariant: ['tabular-nums'] },
 });

@@ -121,14 +121,14 @@ export function BudgetHero({ status, month, onPress }: { status: BudgetStatus; m
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 12, alignItems: 'center' },
-  body: { flex: 1, minWidth: 0, gap: 6 },
+  body: { flex: 1, minWidth: 0, gap: 8 },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   bar: { height: 8, borderRadius: 4 },
   fill: { height: '100%', borderRadius: 4 },
   marker: { position: 'absolute', top: -2, bottom: -2, width: 2, marginLeft: -1, borderRadius: 1, opacity: 0.6 },
   name: { flex: 1 },
   number: { fontVariant: ['tabular-nums'] },
-  bold: { fontWeight: '700' },
+  bold: { fontWeight: '600' },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 20, padding: 16 },
-  chip: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginTop: 4 },
+  chip: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, marginTop: 4 },
 });

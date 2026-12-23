@@ -49,8 +49,8 @@ export default function LoansScreen() {
   const header = (
     <>
       <View style={styles.totals}>
-        <Total label={t('loans.theyOwe')} icon="arrow-down" value={f.money(theyOwe)} color={colors.income} dense={false} tile={theme.colors.elevation.level1} />
-        <Total label={t('loans.youOwe')} icon="arrow-up" value={f.money(youOwe)} color={colors.expense} dense={false} tile={theme.colors.elevation.level1} />
+        <Total label={t('loans.theyOwe')} value={f.money(theyOwe)} color={colors.income} dense={false} tile={theme.colors.elevation.level1} />
+        <Total label={t('loans.youOwe')} value={f.money(youOwe)} color={colors.expense} dense={false} tile={theme.colors.elevation.level1} />
       </View>
       {target && (
         <View style={styles.actions}>
@@ -133,6 +133,6 @@ const styles = StyleSheet.create({
   balance: { alignSelf: 'center', fontVariant: ['tabular-nums'] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingTop: 16 },
   historyTitle: { paddingHorizontal: 28, paddingTop: 16 },
-  day: { paddingHorizontal: 28, paddingTop: 12, paddingBottom: 6 },
+  day: { paddingHorizontal: 28, paddingTop: 12, paddingBottom: 8 },
   list: { paddingBottom: 32 },
 });

@@ -57,7 +57,7 @@ export default function RecurringListScreen() {
                   <Text
                     style={[
                       styles.amount,
-                      { color: transfer ? theme.colors.onSurfaceVariant : tpl.type === 'income' ? colors.income : colors.expense },
+                      { color: transfer ? theme.colors.onSurfaceVariant : tpl.type === 'income' ? colors.income : theme.colors.onSurface },
                     ]}
                   >
                     {f.money(tpl.amount)}
@@ -76,7 +76,7 @@ export default function RecurringListScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   icon: { marginLeft: 16, justifyContent: 'center' },
-  amount: { alignSelf: 'center', fontVariant: ['tabular-nums'], fontWeight: '600' },
+  amount: { alignSelf: 'center', fontVariant: ['tabular-nums'], fontWeight: '500' },
   paused: { opacity: 0.55 },
   list: { paddingTop: 16, paddingBottom: 32 },
 });

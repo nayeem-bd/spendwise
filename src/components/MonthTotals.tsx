@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { List, Text, useTheme } from 'react-native-paper';
+import { Text, useTheme } from 'react-native-paper';
 
 import { useT } from '@/i18n/i18n';
 import { useFormat } from '@/i18n/useFormat';
@@ -18,11 +18,10 @@ export function MonthTotals({ totals, dense = false, onCard = false }: { totals:
   const tile = onCard ? theme.colors.elevation.level2 : theme.colors.elevation.level1;
   return (
     <View style={[styles.row, dense && styles.denseRow]}>
-      <Total label={t('type.income')} icon="arrow-down" value={f.money(totals.income)} color={colors.income} dense={dense} tile={tile} />
-      <Total label={t('type.expense')} icon="arrow-up" value={f.money(totals.expense)} color={colors.expense} dense={dense} tile={tile} />
+      <Total label={t('type.income')} value={f.money(totals.income)} color={colors.income} dense={dense} tile={tile} />
+      <Total label={t('type.expense')} value={f.money(totals.expense)} color={theme.colors.onSurface} dense={dense} tile={tile} />
       <Total
         label={t('home.balance')}
-        icon="scale-balance"
         value={f.money(totals.balance)}
         color={totals.balance < 0 ? colors.expense : theme.colors.onSurface}
         dense={dense}
@@ -34,10 +33,10 @@ export function MonthTotals({ totals, dense = false, onCard = false }: { totals:
   );
 }
 
-export type TotalProps = { label: string; icon: string; value: string; color: string; dense: boolean; tile: string; caption?: string };
+export type TotalProps = { label: string; value: string; color: string; dense: boolean; tile: string; caption?: string };
 
 /** One labelled number in a rounded tile. */
-export function Total({ label, icon, value, color, dense, tile, caption }: TotalProps) {
+export function Total({ label, value, color, dense, tile, caption }: TotalProps) {
   const theme = useTheme();
   return (
     <View
@@ -45,12 +44,9 @@ export function Total({ label, icon, value, color, dense, tile, caption }: Total
       accessible
       accessibilityLabel={[label, value, caption].filter(Boolean).join(' ')}
     >
-      <View style={styles.label}>
-        <List.Icon icon={icon} color={color} style={styles.icon} />
-        <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
-          {label}
-        </Text>
-      </View>
+      <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
+        {label}
+      </Text>
       <Text variant={dense ? 'titleSmall' : 'titleMedium'} style={[styles.number, { color }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
@@ -64,11 +60,9 @@ export function Total({ label, icon, value, color, dense, tile, caption }: Total
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
+  row: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, gap: 8 },
   denseRow: { paddingTop: 0, paddingBottom: 8 },
-  total: { flex: 1, minWidth: 0, gap: 4, padding: 12, borderRadius: 14 },
+  total: { flex: 1, minWidth: 0, gap: 4, padding: 12, borderRadius: 12 },
   denseTotal: { paddingVertical: 8, gap: 2 },
-  label: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  icon: { margin: 0, width: 18, height: 18 },
   number: { fontVariant: ['tabular-nums'] },
 });

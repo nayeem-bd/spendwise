@@ -136,12 +136,12 @@ export default function SavingsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   total: { paddingHorizontal: 28, paddingTop: 16, paddingBottom: 12, gap: 4 },
-  totalAmount: { fontWeight: '700', fontVariant: ['tabular-nums'] },
+  totalAmount: { fontWeight: '600', fontVariant: ['tabular-nums'] },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 16 },
   icon: { marginLeft: 16, justifyContent: 'center' },
   balance: { alignSelf: 'center', fontVariant: ['tabular-nums'] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingTop: 16 },
   historyTitle: { paddingHorizontal: 28, paddingTop: 16 },
-  day: { paddingHorizontal: 28, paddingTop: 12, paddingBottom: 6 },
+  day: { paddingHorizontal: 28, paddingTop: 12, paddingBottom: 8 },
   list: { paddingBottom: 32 },
 });
