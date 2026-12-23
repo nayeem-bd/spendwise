@@ -56,11 +56,11 @@ export function PaceChart({ current, previous, previousLabel, upToDay, budget }:
       {width > 0 && (
         <Svg width={width} height={HEIGHT}>
           <Line x1={0} x2={width} y1={y(0)} y2={y(0)} stroke={theme.colors.outlineVariant} strokeWidth={1} />
-          <SvgText x={4} y={TOP_PAD - 4} fontSize={10} fontFamily={font} fill={theme.colors.onSurfaceVariant}>
+          <SvgText x={4} y={TOP_PAD - 4} fontSize={11} fontFamily={font} fill={theme.colors.onSurfaceVariant}>
             {f.compact(max as Poisha)}
           </SvgText>
           {[1, 15, days].map((d) => (
-            <SvgText key={d} x={x(d)} y={HEIGHT - 4} fontSize={10} fontFamily={font} textAnchor={d === days ? 'end' : 'middle'} fill={theme.colors.onSurfaceVariant}>
+            <SvgText key={d} x={x(d)} y={HEIGHT - 4} fontSize={11} fontFamily={font} textAnchor={d === days ? 'end' : 'middle'} fill={theme.colors.onSurfaceVariant}>
               {f.num(d)}
             </SvgText>
           ))}

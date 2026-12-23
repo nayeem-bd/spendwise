@@ -57,7 +57,7 @@ export function SyncBadge() {
         accessibilityRole="button"
         accessibilityLabel={`${label}. ${status === 'needsLogin' ? t('auth.login') : t('sync.syncNow')}`}
         accessibilityHint={error ?? undefined}
-        style={styles.badge}
+        style={({ pressed }) => [styles.badge, pressed && styles.pressed]}
       >
         <MaterialCommunityIcons name={icon} size={18} color={color} />
         {short ? (
@@ -138,6 +138,7 @@ function ReauthDialog({ visible, onDismiss }: { visible: boolean; onDismiss: () 
 }
 
 const styles = StyleSheet.create({
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8 },
+  badge: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 12, minWidth: 44, minHeight: 44 },
+  pressed: { opacity: 0.6 },
   dialog: { gap: 12 },
 });

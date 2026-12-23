@@ -49,7 +49,8 @@ export function SpendingCalendar({ month, days }: { month: string; days: Poisha[
                   {f.num(c.day)}
                 </Text>
                 {c.value > 0 && (
-                  <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9}>
+                  // Two lines: Bangla units ("৳১৮ হাজার") don't fit on one.
+                  <Text style={styles.amount} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.9}>
                     {f.compact(c.value)}
                   </Text>
                 )}
@@ -68,5 +69,5 @@ const styles = StyleSheet.create({
   cell: { width: `${100 / 7}%`, padding: 2 },
   head: { textAlign: 'center', paddingBottom: 4 },
   day: { aspectRatio: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', paddingHorizontal: 2 },
-  amount: { fontSize: 11, fontVariant: ['tabular-nums'] },
+  amount: { fontSize: 11, lineHeight: 12, textAlign: 'center', fontVariant: ['tabular-nums'] },
 });

@@ -16,15 +16,19 @@ export function MonthTotals({ totals, dense = false, onCard = false }: { totals:
   const f = useFormat();
   const colors = moneyColors(theme.dark);
   const tile = onCard ? theme.colors.elevation.level2 : theme.colors.elevation.level1;
+  // adjustsFontSizeToFit does nothing on web, so size all three by the longest (Bangla digits are wide).
+  const longest = Math.max(...[totals.income, totals.expense, totals.balance].map((v) => f.money(v).length));
+  const fontSize = longest > 11 ? 12 : dense || longest > 9 ? 14 : 16;
   return (
     <View style={[styles.row, dense && styles.denseRow]}>
-      <Total label={t('type.income')} value={f.money(totals.income)} color={colors.income} dense={dense} tile={tile} />
-      <Total label={t('type.expense')} value={f.money(totals.expense)} color={theme.colors.onSurface} dense={dense} tile={tile} />
+      <Total label={t('type.income')} value={f.money(totals.income)} color={colors.income} dense={dense} fontSize={fontSize} tile={tile} />
+      <Total label={t('type.expense')} value={f.money(totals.expense)} color={theme.colors.onSurface} dense={dense} fontSize={fontSize} tile={tile} />
       <Total
         label={t('home.balance')}
         value={f.money(totals.balance)}
         color={totals.balance < 0 ? colors.expense : theme.colors.onSurface}
         dense={dense}
+        fontSize={fontSize}
         tile={tile}
         // Savings rate, like Monarch: the share of income not spent.
         caption={!dense && totals.income > totals.expense ? t('home.saved', { percent: Math.round(((totals.income - totals.expense) / totals.income) * 100) }) : undefined}
@@ -33,10 +37,10 @@ export function MonthTotals({ totals, dense = false, onCard = false }: { totals:
   );
 }
 
-export type TotalProps = { label: string; value: string; color: string; dense: boolean; tile: string; caption?: string };
+export type TotalProps = { label: string; value: string; color: string; dense: boolean; fontSize?: number; tile: string; caption?: string };
 
 /** One labelled number in a rounded tile. */
-export function Total({ label, value, color, dense, tile, caption }: TotalProps) {
+export function Total({ label, value, color, dense, fontSize, tile, caption }: TotalProps) {
   const theme = useTheme();
   return (
     <View
@@ -47,7 +51,7 @@ export function Total({ label, value, color, dense, tile, caption }: TotalProps)
       <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
         {label}
       </Text>
-      <Text variant={dense ? 'titleSmall' : 'titleMedium'} style={[styles.number, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+      <Text variant={dense ? 'titleSmall' : 'titleMedium'} style={[styles.number, { color }, fontSize !== undefined && { fontSize }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
       {caption && (

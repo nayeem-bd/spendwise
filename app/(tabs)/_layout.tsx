@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, Tabs } from 'expo-router';
 import { type ColorValue, View } from 'react-native';
-import { IconButton } from 'react-native-paper';
+import { IconButton, useTheme } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { IconName } from '@/components/IconBadge';
 import { useT } from '@/i18n/i18n';
@@ -20,6 +21,8 @@ const icon =
 export default function TabsLayout() {
   const { t } = useT();
   const { compact, expanded } = useWindowClass();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenListeners={{ tabPress: () => haptic('select') }}
@@ -28,6 +31,10 @@ export default function TabsLayout() {
         // Flat bars on the screen background, with a bold title, like native tab roots.
         headerShadowVisible: false,
         headerTitleStyle: { fontSize: 22, fontWeight: '600' },
+        // The default grey is under 3:1 on our background.
+        tabBarInactiveTintColor: theme.colors.onSurfaceVariant,
+        // The default 49 px bar cuts off the labels on web, Bangla most of all.
+        tabBarStyle: compact && { height: 60 + insets.bottom },
         // Phones: bottom bar. Tablets: navigation rail. Desktop: sidebar with labels.
         tabBarPosition: compact ? 'bottom' : 'left',
         tabBarVariant: compact ? 'uikit' : 'material',
@@ -54,7 +61,7 @@ export default function TabsLayout() {
           tabBarIcon: icon('receipt-text', 'receipt-text-outline'),
           headerRight: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <IconButton icon="magnify" accessibilityLabel={t('search.title')} onPress={() => router.push('/search')} />
+              <IconButton icon="magnify" style={HEADER_BUTTON} accessibilityLabel={t('search.title')} onPress={() => router.push('/search')} />
               <SyncBadge />
             </View>
           ),
@@ -67,11 +74,15 @@ export default function TabsLayout() {
   );
 }
 
+// 44 px touch target (hitSlop is ignored on web).
+const HEADER_BUTTON = { width: 44, height: 44, margin: 4 };
+
 function HideAmountsButton() {
   const { t } = useT();
   const hidden = usePrivacyStore((s) => s.hidden);
   return (
     <IconButton
+      style={HEADER_BUTTON}
       icon={hidden ? 'eye-off-outline' : 'eye-outline'}
       accessibilityLabel={t(hidden ? 'privacy.show' : 'privacy.hide')}
       accessibilityState={{ selected: hidden }}
