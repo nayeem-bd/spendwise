@@ -1,7 +1,6 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Children, Fragment, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Divider, Text, useTheme } from 'react-native-paper';
+import { Divider, List, Text, useTheme } from 'react-native-paper';
 
 import type { IconName } from './IconBadge';
 
@@ -54,21 +53,12 @@ const styles = StyleSheet.create({
 
 /** `left` for a List.Item inside a Section: a muted line icon. */
 export const rowIcon = (icon: IconName) =>
-  function RowIcon() {
-    const theme = useTheme();
-    return (
-      <View style={rowStyles.icon}>
-        <MaterialCommunityIcons name={icon} size={24} color={theme.colors.onSurfaceVariant} />
-      </View>
-    );
+  function RowIcon(props: { color: string; style?: StyleProp<ViewStyle> }) {
+    return <List.Icon {...props} icon={icon} />;
   };
 
 /** Separator inset for rows that use `rowIcon`. */
 export const ROW_ICON_INSET = 56;
-
-const rowStyles = StyleSheet.create({
-  icon: { marginLeft: 16, justifyContent: 'center' },
-});
 
 /**
  * For virtualised lists (FlatList / SectionList), where a Section can't wrap the

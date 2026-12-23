@@ -61,7 +61,7 @@ export function Total({ label, value, color, dense, tile, caption }: TotalProps)
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, gap: 8 },
-  denseRow: { paddingTop: 0, paddingBottom: 8 },
+  denseRow: { paddingTop: 0 },
   total: { flex: 1, minWidth: 0, gap: 4, padding: 12, borderRadius: 12 },
   denseTotal: { paddingVertical: 8, gap: 2 },
   number: { fontVariant: ['tabular-nums'] },

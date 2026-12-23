@@ -89,6 +89,7 @@ export const darkTheme: MD3Theme = {
   },
 };
 
+/** Ordinary expense amounts use `onSurface`; `expense` red is for problems (over budget, negative, owed) and charts. */
 export const moneyColors = (dark: boolean) => ({
   income: dark ? '#81C784' : brand.income,
   expense: dark ? '#EF9A9A' : brand.expense,
