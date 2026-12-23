@@ -41,7 +41,6 @@ export function AuthForm({ title, submitLabel, onSubmit, footer }: Props) {
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.container}>
       <View style={styles.form}>
         <View style={styles.brand}>
-          {/* assets/icon.png is still Expo's placeholder, so draw the mark here. */}
           <View style={[styles.logo, { backgroundColor: theme.colors.primary }]} importantForAccessibility="no-hide-descendants">
             <MaterialCommunityIcons name="chart-donut" size={40} color={theme.colors.onPrimary} />
           </View>
@@ -94,11 +93,11 @@ export function AuthForm({ title, submitLabel, onSubmit, footer }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center' },
   form: { gap: 12, padding: 24, width: '100%', maxWidth: 420, alignSelf: 'center' },
-  brand: { alignItems: 'center', gap: 6, marginBottom: 16 },
+  brand: { alignItems: 'center', gap: 8, marginBottom: 16 },
   logo: { width: 72, height: 72, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  brandName: { fontWeight: '800' },
+  brandName: { fontWeight: '600' },
   tagline: { textAlign: 'center' },
   title: { marginBottom: 8 },
   footer: { textAlign: 'center', marginTop: 8 },
-  link: { fontWeight: '700', textDecorationLine: 'underline' },
+  link: { fontWeight: '600', textDecorationLine: 'underline' },
 });

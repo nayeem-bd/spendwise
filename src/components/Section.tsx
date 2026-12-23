@@ -1,8 +1,8 @@
 import { Children, Fragment, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Divider, Text, useTheme } from 'react-native-paper';
+import { Divider, List, Text, useTheme } from 'react-native-paper';
 
-import { IconBadge, type IconName } from './IconBadge';
+import type { IconName } from './IconBadge';
 
 type Props = {
   title?: string;
@@ -46,27 +46,19 @@ export function Section({ title, action, separators = false, inset = 72, style, 
 
 const styles = StyleSheet.create({
   section: { marginHorizontal: 16, marginTop: 20 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 24, marginBottom: 6, paddingHorizontal: 12 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 24, marginBottom: 8, paddingHorizontal: 12 },
   title: { flex: 1 },
   card: { borderRadius: 16, overflow: 'hidden' },
 });
 
-/** `left` for a List.Item inside a Section: a small coloured rounded-square icon, like iOS Settings. */
-export const rowIcon = (icon: IconName, color: string) =>
-  function RowIcon() {
-    return (
-      <View style={rowStyles.icon}>
-        <IconBadge icon={icon} color={color} size={30} square />
-      </View>
-    );
+/** `left` for a List.Item inside a Section: a muted line icon. */
+export const rowIcon = (icon: IconName) =>
+  function RowIcon(props: { color: string; style?: StyleProp<ViewStyle> }) {
+    return <List.Icon {...props} icon={icon} />;
   };
 
 /** Separator inset for rows that use `rowIcon`. */
-export const ROW_ICON_INSET = 62;
-
-const rowStyles = StyleSheet.create({
-  icon: { marginLeft: 16, justifyContent: 'center' },
-});
+export const ROW_ICON_INSET = 56;
 
 /**
  * For virtualised lists (FlatList / SectionList), where a Section can't wrap the

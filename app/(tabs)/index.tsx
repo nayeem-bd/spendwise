@@ -36,7 +36,6 @@ export default function HomeScreen() {
   const { t } = useT();
   const f = useFormat();
   const { width, expanded } = useWindowClass();
-  const colors = moneyColors(theme.dark);
   const month = useMonthStore((s) => s.month);
   const totals = useLocalQuery((db) => monthTotals(db, month), ['transactions'], [month]);
   const byCategory = useLocalQuery((db) => expenseByCategory(db, month), ['transactions', 'categories'], [month]);
@@ -60,7 +59,7 @@ export default function HomeScreen() {
           </Text>
           <Text
             variant="headlineSmall"
-            style={[styles.number, styles.centerAmount, { color: colors.expense }]}
+            style={[styles.number, styles.centerAmount, { color: theme.colors.onSurface }]}
             numberOfLines={1}
             adjustsFontSizeToFit
             accessibilityLabel={`${t('home.spent')} ${f.money(totals.expense)}`}
@@ -154,12 +153,11 @@ function PaceRow({ month, onCard }: { month: string; onCard: boolean }) {
   const days = daysLeftInMonth(month, today);
   return (
     <View style={styles.pace}>
-      <Total label={t('home.today')} icon="calendar-today" value={f.money(pace.today)} color={theme.colors.onSurface} dense tile={tile} />
-      <Total label={t('home.avgPerDay')} icon="chart-line-variant" value={f.money(pace.averagePerDay)} color={theme.colors.onSurface} dense tile={tile} />
+      <Total label={t('home.today')} value={f.money(pace.today)} color={theme.colors.onSurface} dense tile={tile} />
+      <Total label={t('home.avgPerDay')} value={f.money(pace.averagePerDay)} color={theme.colors.onSurface} dense tile={tile} />
       {budget && left > 0 && days > 0 && (
         <Total
           label={t('home.leftPerDay')}
-          icon="piggy-bank-outline"
           value={f.money(Math.floor(left / days) as Poisha)}
           color={pace.averagePerDay > left / days ? colors.expense : colors.income}
           dense
@@ -215,13 +213,13 @@ const styles = StyleSheet.create({
   chart: { alignItems: 'center', marginVertical: 8 },
   centerAmount: { maxWidth: '70%' },
   number: { fontVariant: ['tabular-nums'] },
-  share: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
-  shareBody: { flex: 1, minWidth: 0, gap: 6 },
+  share: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  shareBody: { flex: 1, minWidth: 0, gap: 4 },
   shareLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   shareName: { flex: 1, minWidth: 0 },
-  pace: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 12, marginTop: -4 },
-  shareAmount: { fontWeight: '600' },
-  track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 3 },
+  pace: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
+  shareAmount: { fontWeight: '500' },
+  track: { flex: 1, height: 4, borderRadius: 2, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 2 },
   percent: { minWidth: 32, textAlign: 'right' },
 });

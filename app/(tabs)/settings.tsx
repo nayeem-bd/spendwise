@@ -100,47 +100,47 @@ export default function SettingsScreen() {
       <Section title={t('settings.manage')} separators inset={ROW_ICON_INSET}>
         <List.Item
           title={t('settings.categories')}
-          left={rowIcon('shape', '#F57C00')}
+          left={rowIcon('shape-outline')}
           right={chevron}
           onPress={() => router.push('/categories')}
         />
         <List.Item
           title={t('settings.accounts')}
-          left={rowIcon('wallet', '#1976D2')}
+          left={rowIcon('wallet-outline')}
           right={chevron}
           onPress={() => router.push('/accounts')}
         />
         <List.Item
           title={t('savings.title')}
           description={t('savings.hint')}
-          left={rowIcon('piggy-bank', '#2E7D32')}
+          left={rowIcon('piggy-bank-outline')}
           right={chevron}
           onPress={() => router.push('/savings')}
         />
         <List.Item
           title={t('loans.title')}
           description={t('loans.hint')}
-          left={rowIcon('handshake', '#6D4C41')}
+          left={rowIcon('handshake-outline')}
           right={chevron}
           onPress={() => router.push('/loans')}
         />
-        <JoinSharedAccount left={rowIcon('account-multiple-plus', '#00897B')} />
+        <JoinSharedAccount left={rowIcon('account-multiple-plus-outline')} />
         <List.Item
           title={t('recurring.title')}
-          left={rowIcon('repeat', '#7B1FA2')}
+          left={rowIcon('repeat')}
           right={chevron}
           onPress={() => router.push('/recurring')}
         />
         <List.Item
           title={t('settings.carryover')}
           description={t('settings.carryoverHint', { month: fmt.month(month) })}
-          left={rowIcon('calendar-arrow-right', '#607D8B')}
+          left={rowIcon('calendar-arrow-right')}
           onPress={carryOver}
         />
         <List.Item
           title={t('settings.export')}
           description={exporting ? t('settings.exportPreparing') : t('settings.exportHint')}
-          left={rowIcon('file-delimited-outline', '#388E3C')}
+          left={rowIcon('file-delimited-outline')}
           onPress={exportAll}
           disabled={exporting}
         />
@@ -173,7 +173,7 @@ export default function SettingsScreen() {
           <List.Item
             title={t('settings.dailyReminder')}
             description={t('settings.dailyReminderHint')}
-            left={rowIcon('bell-outline', '#E53935')}
+            left={rowIcon('bell-outline')}
             right={() => <Switch value={reminder.enabled} onValueChange={(v) => void changeReminder({ enabled: v })} />}
           />
           {reminder.enabled && (
@@ -192,18 +192,18 @@ export default function SettingsScreen() {
           <List.Item
             title={t('settings.appLock')}
             description={t('settings.appLockHint')}
-            left={rowIcon('lock', '#546E7A')}
+            left={rowIcon('lock-outline')}
             right={() => <Switch value={lockEnabled} onValueChange={(v) => void toggleLock(v)} />}
           />
         </Section>
       )}
       <Section title={t('settings.account')} separators inset={ROW_ICON_INSET}>
-        <List.Item title={user.email} description={t('settings.signedIn')} left={rowIcon('account', '#5C6BC0')} />
+        <List.Item title={user.email} description={t('settings.signedIn')} left={rowIcon('account-outline')} />
         <List.Item
           title={t('settings.signOut')}
           titleStyle={{ color: colors.error }}
           description={busy && !confirm ? t('settings.syncingFirst') : undefined}
-          left={rowIcon('logout', '#757575')}
+          left={rowIcon('logout')}
           onPress={askSignOut}
           disabled={busy}
         />

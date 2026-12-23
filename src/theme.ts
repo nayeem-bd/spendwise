@@ -1,7 +1,8 @@
 import { DarkTheme as NavDark, DefaultTheme as NavLight, type Theme as NavTheme } from 'expo-router';
 import { MD3DarkTheme, MD3LightTheme, type MD3Theme } from 'react-native-paper';
 
-const brand = { primary: '#2E7D32', income: '#2E7D32', expense: '#C62828' };
+// `income` is a shade darker than the brand green: 4.5:1 as text on tiles inside cards (`level2`).
+const brand = { primary: '#2E7D32', income: '#2B762F', expense: '#C62828' };
 
 // Tonal palette generated from the brand green with Material Color Utilities
 // (SchemeTonalSpot). Laid out like iOS grouped screens: a tinted background
@@ -89,6 +90,7 @@ export const darkTheme: MD3Theme = {
   },
 };
 
+/** Ordinary expense amounts use `onSurface`; `expense` red is for problems (over budget, negative, owed) and charts. */
 export const moneyColors = (dark: boolean) => ({
   income: dark ? '#81C784' : brand.income,
   expense: dark ? '#EF9A9A' : brand.expense,

@@ -130,7 +130,7 @@ export default function TransactionScreen() {
     return (
       <ScrollView contentContainerStyle={[page.narrow, styles.container]}>
         <Stack.Screen options={{ title: t('transaction.title') }} />
-        <Text variant="displaySmall" style={[styles.amount, { color: existing.type === 'transfer' ? theme.colors.onSurface : moneyColors(theme.dark)[existing.type] }]}>
+        <Text variant="displaySmall" style={[styles.amount, { color: existing.type === 'income' ? moneyColors(theme.dark).income : theme.colors.onSurface }]}>
           {f.money(existing.amount)}
         </Text>
         {rows.map(([label, value]) => (
@@ -205,7 +205,7 @@ export default function TransactionScreen() {
       : t('budget.alertWarning', { name: what, percent: Math.round(s.ratio * 100) });
   };
 
-  const color = type === 'transfer' ? theme.colors.onSurface : moneyColors(theme.dark)[type];
+  const color = type === 'income' ? moneyColors(theme.dark).income : theme.colors.onSurface;
 
   const typeSwitch = isCarryover ? null : (
     <SegmentedButtons
@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, minWidth: 0, gap: 12 },
   entryColumn: { maxWidth: 420 },
   amount: { textAlign: 'center', fontVariant: ['tabular-nums'], marginVertical: 8 },
-  result: { textAlign: 'center', fontVariant: ['tabular-nums'], fontWeight: '700', marginTop: -6 },
+  result: { textAlign: 'center', fontVariant: ['tabular-nums'], fontWeight: '600' },
   noteChips: { gap: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },

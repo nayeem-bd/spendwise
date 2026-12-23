@@ -136,7 +136,7 @@ export default function SearchScreen() {
             <View style={styles.summaryRow}>
               <Text variant="labelLarge" style={styles.summary}>
                 {t(results.length === 1 ? 'search.resultOne' : 'search.results', { count: results.length })}
-                {totals.expense > 0 && <Text style={{ color: colors.expense }}> · −{f.money(totals.expense)}</Text>}
+                {totals.expense > 0 && <Text style={{ color: theme.colors.onSurface }}> · −{f.money(totals.expense)}</Text>}
                 {totals.income > 0 && <Text style={{ color: colors.income }}> · +{f.money(totals.income)}</Text>}
               </Text>
               <Button icon="download" compact onPress={exportResults} loading={exporting} disabled={exporting || results.length === 0}>
@@ -167,10 +167,10 @@ function ChipRow({ children }: { children: React.ReactNode }) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   list: { paddingBottom: 32 },
-  filters: { padding: 16, gap: 10 },
+  filters: { padding: 16, gap: 12 },
   chips: { gap: 8 },
   amounts: { flexDirection: 'row', gap: 12 },
   amount: { flex: 1 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  summary: { flexShrink: 1 },
+  summary: { flexShrink: 1, fontVariant: ['tabular-nums'] },
 });

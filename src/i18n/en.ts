@@ -43,7 +43,7 @@ export const en = {
   // Home
   'home.spent': 'Spent',
   'home.balance': 'Balance',
-  'home.empty': 'No spending this month yet.',
+  'home.empty': 'No spending this month yet',
   'home.byCategory': 'Spending by category',
   'home.recent': 'Recent',
   'home.overview': 'Overview',
@@ -61,7 +61,7 @@ export const en = {
   'transaction.addIncome': 'Add income',
   'transaction.addTransfer': 'Add transfer',
   'transaction.edit': 'Edit transaction',
-  'transaction.missing': 'This transaction no longer exists.',
+  'transaction.missing': 'This transaction no longer exists',
   'transaction.amount': 'Amount',
   'transaction.date': 'Date',
   'transaction.from': 'From',
@@ -90,7 +90,7 @@ export const en = {
   'recurring.titleOne': 'Repeating transaction',
   'recurring.label': 'Repeating',
   'recurring.empty': 'Nothing repeats yet. When adding a transaction, choose Repeat → Monthly for rent, salary or subscriptions.',
-  'recurring.missing': 'This repeating transaction no longer exists.',
+  'recurring.missing': 'This repeating transaction no longer exists',
   'recurring.next': 'next {day}',
   'recurring.paused': 'paused',
   'recurring.currently': 'currently {amount}',
@@ -105,10 +105,10 @@ export const en = {
 
   // Budgets
   'budget.wholeMonth': 'Whole month',
-  'budget.wholeMonthHint': 'Set a limit for all your spending this month.',
+  'budget.wholeMonthHint': 'Set a limit for all your spending this month',
   'budget.setMonthly': 'Set monthly budget',
   'budget.monthly': 'Monthly budget',
-  'budget.noneYet': 'No category budgets yet.',
+  'budget.noneYet': 'No category budgets yet',
   'budget.addCategory': 'Add category budget',
   'budget.newCategory': 'New category budget',
   'budget.categoryTitle': '{name} budget',
@@ -120,7 +120,7 @@ export const en = {
   'budget.setIn': 'set in {month}',
   'budget.a11y': '{name} budget, {percent}% used',
   'budget.fromOnwards': 'From {month} onwards. Later months keep this budget until you change it.',
-  'budget.allTaken': 'Every expense category already has a budget this month.',
+  'budget.allTaken': 'Every expense category already has a budget this month',
   'budget.amount': 'Budget (৳)',
   'budget.placeholder': 'e.g. 15000',
   'budget.remove': 'Remove budget',
@@ -133,7 +133,7 @@ export const en = {
   // Reports
   'reports.last6': 'Last 6 months',
   'reports.vs': 'Spending vs {month}',
-  'reports.empty': 'No spending in either month.',
+  'reports.empty': 'No spending in either month',
   'reports.was': 'was {before}',
   'reports.noChange': 'No change',
   'reports.up': 'Up {amount}',
@@ -151,18 +151,18 @@ export const en = {
   'search.max': 'Max ৳',
   'search.results': '{count} results',
   'search.resultOne': '1 result',
-  'search.empty': 'No transactions match.',
+  'search.empty': 'No transactions match',
 
   // Categories / accounts
   'category.new': 'New category',
   'category.edit': 'Edit category',
-  'category.missing': 'This category no longer exists.',
+  'category.missing': 'This category no longer exists',
   'category.delete': 'Delete category',
   'category.deleteTitle': 'Delete category?',
   'category.deleteMessage': "Past transactions keep this category's name. You won't be able to pick it for new ones.",
   'account.new': 'New account',
   'account.edit': 'Edit account',
-  'account.missing': 'This account no longer exists.',
+  'account.missing': 'This account no longer exists',
   'account.totalBalance': 'Total balance',
   'account.startingBalance': 'Starting balance (৳)',
   'account.balanceInvalid': 'Enter the starting balance in taka, e.g. 1500 or 1500.50',
@@ -261,7 +261,7 @@ export const en = {
   'lock.turnOn': 'Turn on App lock',
   'lock.turnOff': 'Turn off App lock',
   'reminder.body': "Did you log today's spending?",
-  'update.ready': 'A new version of SpendWise is ready.',
+  'update.ready': 'A new version of SpendWise is ready',
   'update.reload': 'Reload',
 
   // Errors from the data layer (key = 'error.' + the English message)
@@ -338,7 +338,7 @@ export const en = {
   'common.all': 'All',
   'common.history': 'History',
   'savings.empty': 'No savings accounts yet. Add one for your DPS, FDR or emergency fund.',
-  'savings.noHistory': 'No deposits yet.',
+  'savings.noHistory': 'No deposits yet',
   'savings.borrow': 'Borrow',
   'savings.repay': 'Repay',
   'savings.newLoan': 'Borrow from savings',
@@ -356,7 +356,7 @@ export const en = {
   'loans.owedByYou': 'You owe {amount}',
   'loans.settled': 'Settled',
   'loans.empty': 'No loans yet. Add a person you lend money to or borrow from.',
-  'loans.noHistory': 'Nothing given or received yet.',
+  'loans.noHistory': 'Nothing given or received yet',
 } as const;
 
 export type StringKey = keyof typeof en;
