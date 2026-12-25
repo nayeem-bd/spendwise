@@ -64,6 +64,13 @@ export function monthRange(month: string): { start: string; end: string } {
   return { start: `${month}-01`, end: `${month}-${pad(lastDay)}` };
 }
 
+/** The same day `n` months away, clamped to short months: 31 Mar − 1 → 28 Feb. */
+export function shiftMonth(iso: string, n: number): string {
+  const { end } = monthRange(addMonths(monthOf(iso), n));
+  const day = end.slice(0, 8) + iso.slice(8);
+  return day > end ? end : day;
+}
+
 /** Days of `month` still ahead, counting today: the whole month if it is in the future, 0 if it is over. */
 export function daysLeftInMonth(month: string, today = todayISO()): number {
   const { start, end } = monthRange(month);

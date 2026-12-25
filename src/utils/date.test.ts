@@ -1,4 +1,4 @@
-import { addDays, addMonths, daysLeftInMonth, formatDay, monthElapsed, formatMonth, monthOf, monthRange, nextOccurrence, todayISO } from './date';
+import { addDays, addMonths, daysLeftInMonth, formatDay, monthElapsed, formatMonth, monthOf, monthRange, nextOccurrence, shiftMonth, todayISO } from './date';
 
 describe('dates', () => {
   it('todayISO uses the local calendar', () => {
@@ -88,4 +88,12 @@ it('monthElapsed is the share of the current month done, null for other months',
   expect(monthElapsed('2026-10', '2026-10-31')).toBe(1);
   expect(monthElapsed('2026-02', '2026-02-14')).toBe(0.5);
   expect(monthElapsed('2026-09', '2026-10-01')).toBeNull();
+});
+
+it.each([
+  ['2026-03-31', -1, '2026-02-28'],
+  ['2026-01-15', -1, '2025-12-15'],
+  ['2026-12-31', 1, '2027-01-31'],
+])('shiftMonth(%s, %i) = %s', (iso, n, expected) => {
+  expect(shiftMonth(iso, n)).toBe(expected);
 });

@@ -20,7 +20,7 @@ import { budgetCrossings, budgetStatuses, type BudgetStatus } from '@/lib/db/rep
 import { listCategories } from '@/lib/db/repositories/categories';
 import { createRecurring, getRecurring, materializeRecurring } from '@/lib/db/repositories/recurring';
 import { frequentNotes } from '@/lib/db/repositories/summary';
-import { deleteTransaction, getTransaction, saveTransaction, type TransactionInput } from '@/lib/db/repositories/transactions';
+import { deleteTransaction, getTransaction, saveSpentLoan, saveTransaction, type EntryInput, type TransactionInput } from '@/lib/db/repositories/transactions';
 import type { Account } from '@/lib/db/schema';
 import { useLocalQuery } from '@/lib/db/useLocalQuery';
 import { translate, translateError, useT, type StringKey } from '@/i18n/i18n';
@@ -28,7 +28,7 @@ import { useDisplayName } from '@/i18n/names';
 import { useFormat } from '@/i18n/useFormat';
 import { showNotice } from '@/store/notice';
 import { moneyColors } from '@/theme';
-import { addDays, monthOf, todayISO, type Frequency } from '@/utils/date';
+import { addDays, monthOf, shiftMonth, todayISO, type Frequency } from '@/utils/date';
 import { localDigits } from '@/utils/digits';
 import { poishaToInput } from '@/utils/money';
 import { goBack } from '@/lib/nav';
@@ -49,7 +49,8 @@ const TITLES: Record<TxType, StringKey> = { expense: 'transaction.addExpense', i
 
 export default function TransactionScreen() {
   // accountId / toAccountId prefill a new row (the Savings screen's Deposit, Withdraw, Add profit).
-  const params = useLocalSearchParams<{ id: string; type?: TxType; accountId?: string; toAccountId?: string }>();
+  // loanId: a new expense paid with an old loan (the Loans screen's Already spent).
+  const params = useLocalSearchParams<{ id: string; type?: TxType; accountId?: string; toAccountId?: string; loanId?: string }>();
   const user = useUser();
   const theme = useTheme();
   const { t, lang } = useT();
@@ -69,6 +70,7 @@ export default function TransactionScreen() {
   const docked = !twoColumns && tallest.current.height >= 600;
   const segmentIcons = width >= 420; // labels get cut off next to icons on small phones
   const isNew = params.id === 'new';
+  const [spentLoan] = useState(() => (isNew && params.loanId ? getAccount(getDb(), params.loanId) : undefined));
   const [existing] = useState(() => (isNew ? undefined : getTransaction(getDb(), params.id)));
   // The link would lead to "no longer exists" once its rule is deleted.
   const [ruleId] = useState(() => (existing?.recurringId && getRecurring(getDb(), existing.recurringId) ? existing.recurringId : null));
@@ -178,7 +180,9 @@ export default function TransactionScreen() {
         materializeRecurring(getDb(), todayISO());
         if (occurredOn > todayISO()) showNotice(t('recurring.startsLater', { frequency: t(`repeat.${repeat}`), day: f.day(occurredOn) }));
       } else {
-        const saved = saveTransaction(getDb(), user.id, input, isNew ? undefined : params.id);
+        const saved = spentLoan
+          ? saveSpentLoan(getDb(), user.id, input as EntryInput, spentLoan.id) // no type switch here: always an expense
+          : saveTransaction(getDb(), user.id, input, isNew ? undefined : params.id);
         for (const photo of pendingPhotos) addAttachment(getDb(), user.id, saved.id, photo);
       }
       const crossed = budgetCrossings(before, budgetStatuses(getDb(), month));
@@ -207,7 +211,7 @@ export default function TransactionScreen() {
 
   const color = type === 'income' ? moneyColors(theme.dark).income : theme.colors.onSurface;
 
-  const typeSwitch = isCarryover ? null : (
+  const typeSwitch = isCarryover || spentLoan ? null : (
     <SegmentedButtons
       value={type}
       onValueChange={(v) => changeType(v as TxType)}
@@ -263,11 +267,17 @@ export default function TransactionScreen() {
       )}
 
       <View style={styles.dateRow}>
+        {spentLoan && (
+          <IconButton icon="chevron-double-left" accessibilityLabel={t('transaction.previousMonth')} onPress={() => setOccurredOn(shiftMonth(occurredOn, -1))} />
+        )}
         <IconButton icon="chevron-left" accessibilityLabel={t('transaction.previousDay')} onPress={() => setOccurredOn(addDays(occurredOn, -1))} />
         <Button icon="calendar" onPress={() => setOccurredOn(todayISO())}>
           {f.day(occurredOn)}
         </Button>
         <IconButton icon="chevron-right" accessibilityLabel={t('transaction.nextDay')} onPress={() => setOccurredOn(addDays(occurredOn, 1))} />
+        {spentLoan && (
+          <IconButton icon="chevron-double-right" accessibilityLabel={t('transaction.nextMonth')} onPress={() => setOccurredOn(shiftMonth(occurredOn, 1))} />
+        )}
       </View>
 
       <TextInput label={t('transaction.note')} mode="outlined" value={note} onChangeText={setNote} maxLength={200} />
@@ -298,7 +308,7 @@ export default function TransactionScreen() {
         />
       )}
 
-      {isNew ? (
+      {spentLoan ? null : isNew ? (
         <>
           <Text variant="titleSmall">{t('transaction.repeat')}</Text>
           <View style={styles.chips}>
@@ -347,7 +357,8 @@ export default function TransactionScreen() {
     />
   );
 
-  const title = <Stack.Screen options={{ title: isNew ? t(TITLES[type]) : t('transaction.edit') }} />;
+  const newTitle = spentLoan ? t('loans.spentTitle', { name: displayName(spentLoan.id, spentLoan.name) }) : t(TITLES[type]);
+  const title = <Stack.Screen options={{ title: isNew ? newTitle : t('transaction.edit') }} />;
 
   if (docked) {
     return (

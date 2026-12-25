@@ -66,6 +66,18 @@ export function saveTransaction(db: LocalDb, userId: string, input: TransactionI
   return upsertRow(db, transactions, { id: newId(), userId, ...valid, recurringId: null });
 }
 
+/**
+ * A loan whose money is already spent: borrowed into the account and spent from
+ * it, so the account's balance stays put while the debt and the expense both count.
+ */
+export function saveSpentLoan(db: LocalDb, userId: string, input: EntryInput, loanId: string): Transaction {
+  const { amount, accountId, note, occurredOn } = input;
+  return db.transaction((tx) => {
+    saveTransaction(tx, userId, { type: 'transfer', amount, accountId: loanId, toAccountId: accountId, note, occurredOn });
+    return saveTransaction(tx, userId, input);
+  });
+}
+
 export function deleteTransaction(db: LocalDb, id: string): void {
   softDeleteRow(db, transactions, id);
   deleteAttachmentsOf(db, id);

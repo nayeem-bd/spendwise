@@ -61,6 +61,10 @@ export default function LoansScreen() {
           <Button mode="contained-tonal" icon="arrow-down" onPress={() => add({ type: 'transfer', accountId: target })}>
             {t('loans.receive')}
           </Button>
+          {/* An old loan whose money is gone: adds the debt and the expense, leaves the wallet alone. */}
+          <Button mode="contained-tonal" icon="history" onPress={() => add({ type: 'expense', loanId: target })}>
+            {t('loans.spent')}
+          </Button>
         </View>
       )}
       <Section title={t('loans.people')} separators>
