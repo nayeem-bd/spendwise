@@ -1,3 +1,4 @@
+import { onTablesChanged } from '@/lib/db/changes';
 import { defaultRowId } from '@/lib/db/defaults';
 import { createAccount, getAccount, listAccountsWithBalance, updateAccount } from '@/lib/db/repositories/accounts';
 import { createCategory } from '@/lib/db/repositories/categories';
@@ -250,4 +251,15 @@ describe('savings and loan accounts across devices', () => {
     phoneB.transaction((tx) => applyServerRows(tx, 'accounts', [row])); // new on this phone: column default
     expect(getAccount(phoneB, rahim.id)?.loan).toBe(false);
   });
+});
+
+it('a failed push is not announced as a new edit, which would make the engine retry at once', async () => {
+  saveTransaction(phoneA, USER, expense());
+  const changed = jest.fn();
+  const off = onTablesChanged(changed);
+  server.failNextPush = true;
+  await expect(pushAll(phoneA, server.backend())).rejects.toThrow();
+  off();
+  expect(changed).not.toHaveBeenCalled();
+  expect(outboxCount(phoneA)).toBe(1);
 });

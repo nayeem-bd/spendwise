@@ -40,7 +40,7 @@ export async function pushBatch(db: LocalDb, backend: SyncBackend, batchSize = P
     result = await backend.pushChanges(changes);
   } catch (error) {
     db.update(outbox).set({ attempts: sql`${outbox.attempts} + 1` }).where(inArray(outbox.id, ids)).run();
-    notifyChanged('outbox');
+    // No notifyChanged: the sync engine would take it for a new edit and retry at once, skipping its backoff.
     throw error;
   }
 
