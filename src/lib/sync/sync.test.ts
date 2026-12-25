@@ -253,13 +253,13 @@ describe('savings and loan accounts across devices', () => {
   });
 });
 
-it('a failed push is not announced as a new edit, which would make the engine retry at once', async () => {
+it('a push, failed or not, is not announced as a new local edit, which would make the engine sync again at once', async () => {
   saveTransaction(phoneA, USER, expense());
-  const changed = jest.fn();
-  const off = onTablesChanged(changed);
+  const announced: string[] = [];
+  const off = onTablesChanged((tables) => announced.push(...tables));
   server.failNextPush = true;
   await expect(pushAll(phoneA, server.backend())).rejects.toThrow();
+  await pushAll(phoneA, server.backend());
   off();
-  expect(changed).not.toHaveBeenCalled();
-  expect(outboxCount(phoneA)).toBe(1);
+  expect(announced).toEqual(['transactions']);
 });

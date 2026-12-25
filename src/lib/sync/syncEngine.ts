@@ -96,7 +96,6 @@ async function runOnce(forUser: string): Promise<void> {
     set({ status: offline ? 'offline' : 'error', error: e instanceof Error ? e.message : String(e) });
     const delay = BACKOFF_MS[Math.min(failures, BACKOFF_MS.length - 1)]!;
     failures++;
-    if (retryTimer) clearTimeout(retryTimer); // a queued rerun may have failed just before
     retryTimer = setTimeout(() => void syncNow(), delay);
   } finally {
     refreshPending();
@@ -111,10 +110,10 @@ export function syncNow(): Promise<void> {
     rerun = true;
     return running;
   }
-  if (retryTimer) clearTimeout(retryTimer);
   running = (async () => {
     do {
       rerun = false;
+      if (retryTimer) clearTimeout(retryTimer);
       await runOnce(forUser);
     } while (rerun && userId === forUser);
   })().finally(() => {

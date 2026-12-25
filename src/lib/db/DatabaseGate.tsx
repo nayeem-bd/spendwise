@@ -21,16 +21,13 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
     openDb().then(setDb, setError);
   }, []);
   // Show the spinner (no second tap) and unmount Migrate, so it runs again on the reopened database.
-  const reopenAfter = useCallback(
-    (prepare: () => Promise<void>) => {
-      setError(null);
-      setDb(null);
-      prepare().then(open, setError);
-    },
-    [open],
-  );
-  const retry = useCallback(() => reopenAfter(closeDb), [reopenAfter]);
-  const reset = useCallback(() => reopenAfter(resetDatabase), [reopenAfter]);
+  const reopenAfter = (prepare: () => Promise<void>) => {
+    setError(null);
+    setDb(null);
+    prepare().then(open, setError);
+  };
+  const retry = () => reopenAfter(closeDb);
+  const reset = () => reopenAfter(resetDatabase);
 
   useEffect(open, [open]);
 

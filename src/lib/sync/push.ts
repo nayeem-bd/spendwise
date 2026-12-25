@@ -24,6 +24,8 @@ function collapse(entries: OutboxEntry[]): OutboxEntry[] {
  * and the server's rows are applied in the same local transaction, so a
  * crash can't leave the outbox cleared without the server's version stored.
  * Returns the number of outbox entries sent (0 when the outbox is empty).
+ * Never announces 'outbox' as changed: to the sync engine that means a new local
+ * edit, so it would sync again at once and, after a failure, skip its backoff.
  */
 export async function pushBatch(db: LocalDb, backend: SyncBackend, batchSize = PUSH_BATCH_SIZE): Promise<number> {
   const batch = db.select().from(outbox).orderBy(asc(outbox.id)).limit(batchSize).all();
@@ -40,7 +42,6 @@ export async function pushBatch(db: LocalDb, backend: SyncBackend, batchSize = P
     result = await backend.pushChanges(changes);
   } catch (error) {
     db.update(outbox).set({ attempts: sql`${outbox.attempts} + 1` }).where(inArray(outbox.id, ids)).run();
-    // No notifyChanged: the sync engine would take it for a new edit and retry at once, skipping its backoff.
     throw error;
   }
 
@@ -49,7 +50,7 @@ export async function pushBatch(db: LocalDb, backend: SyncBackend, batchSize = P
     tx.delete(outbox).where(inArray(outbox.id, ids)).run();
     for (const table of tables) applyServerRows(tx, table, result[table] ?? []);
   });
-  notifyChanged('outbox', ...(tables as ChangedTable[]));
+  notifyChanged(...(tables as ChangedTable[]));
   return batch.length;
 }
 
