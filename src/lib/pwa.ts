@@ -21,11 +21,14 @@ export function registerServiceWorker(): void {
     if (hadController) usePwaStore.setState({ updateReady: true });
   });
 
-  window.addEventListener('load', () => {
+  const register = () => {
     navigator.serviceWorker.register('/sw.js').catch((e: unknown) => {
       console.warn('Service worker registration failed', e);
     });
-  });
+  };
+  // The router usually loads this module after the page's load event, which then never fires again.
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register);
 }
 
 export function reloadForUpdate(): void {
