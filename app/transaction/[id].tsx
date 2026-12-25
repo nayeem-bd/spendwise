@@ -268,15 +268,15 @@ export default function TransactionScreen() {
 
       <View style={styles.dateRow}>
         {spentLoan && (
-          <IconButton icon="chevron-double-left" accessibilityLabel={t('transaction.previousMonth')} onPress={() => setOccurredOn(shiftMonth(occurredOn, -1))} />
+          <IconButton style={styles.dateArrow} icon="chevron-double-left" accessibilityLabel={t('transaction.previousMonth')} onPress={() => setOccurredOn(shiftMonth(occurredOn, -1))} />
         )}
-        <IconButton icon="chevron-left" accessibilityLabel={t('transaction.previousDay')} onPress={() => setOccurredOn(addDays(occurredOn, -1))} />
-        <Button icon="calendar" onPress={() => setOccurredOn(todayISO())}>
+        <IconButton style={spentLoan && styles.dateArrow} icon="chevron-left" accessibilityLabel={t('transaction.previousDay')} onPress={() => setOccurredOn(addDays(occurredOn, -1))} />
+        <Button compact={!!spentLoan} style={spentLoan && styles.dateFixed} icon="calendar" onPress={() => setOccurredOn(todayISO())}>
           {f.day(occurredOn)}
         </Button>
-        <IconButton icon="chevron-right" accessibilityLabel={t('transaction.nextDay')} onPress={() => setOccurredOn(addDays(occurredOn, 1))} />
+        <IconButton style={spentLoan && styles.dateArrow} icon="chevron-right" accessibilityLabel={t('transaction.nextDay')} onPress={() => setOccurredOn(addDays(occurredOn, 1))} />
         {spentLoan && (
-          <IconButton icon="chevron-double-right" accessibilityLabel={t('transaction.nextMonth')} onPress={() => setOccurredOn(shiftMonth(occurredOn, 1))} />
+          <IconButton style={styles.dateArrow} icon="chevron-double-right" accessibilityLabel={t('transaction.nextMonth')} onPress={() => setOccurredOn(shiftMonth(occurredOn, 1))} />
         )}
       </View>
 
@@ -481,6 +481,9 @@ const styles = StyleSheet.create({
   noteChips: { gap: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  // Four arrows: a fixed-width date keeps them on small phones and still between taps.
+  dateArrow: { margin: 0 },
+  dateFixed: { flex: 1, maxWidth: 240 },
   saveContent: { height: 48 },
   missing: { padding: 24, textAlign: 'center' },
   readRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
