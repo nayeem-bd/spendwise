@@ -14,7 +14,7 @@ import { TransactionRow } from '@/components/TransactionRow';
 import { useSyncRefresh } from '@/components/useSyncRefresh';
 import { EmptyState } from '@/components/EmptyState';
 import { useUser } from '@/lib/auth/store';
-import { listAccountsWithBalance } from '@/lib/db/repositories/accounts';
+import { listAccountsWithBalance, owedLoans } from '@/lib/db/repositories/accounts';
 import { budgetStatuses } from '@/lib/db/repositories/budgets';
 import { dailyExpense, expenseByCategory, monthTotals, spendingPace, type CategoryTotal } from '@/lib/db/repositories/summary';
 import { listTransactions } from '@/lib/db/repositories/transactions';
@@ -139,15 +139,13 @@ export default function HomeScreen() {
   );
 }
 
-/** Reminder of the loans still to pay back, whatever month is shown. Same rule as "You owe" on the Loans screen. */
+/** Reminder of the loans still to pay back, whatever month is shown. */
 function OwedCard({ style }: { style?: ViewStyle }) {
   const theme = useTheme();
   const f = useFormat();
   const name = useDisplayName();
   const user = useUser();
-  const owed = useLocalQuery((db) => listAccountsWithBalance(db, 'loans'), ['accounts', 'transactions']).filter(
-    (a) => a.userId === user.id && a.balance < 0,
-  );
+  const owed = useLocalQuery((db) => owedLoans(listAccountsWithBalance(db, 'loans'), user.id), ['accounts', 'transactions'], [user.id]);
   if (owed.length === 0) return null;
   const color = theme.colors.onErrorContainer;
   return (

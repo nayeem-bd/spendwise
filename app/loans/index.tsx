@@ -13,7 +13,7 @@ import { useT } from '@/i18n/i18n';
 import { useDisplayName } from '@/i18n/names';
 import { useFormat } from '@/i18n/useFormat';
 import { useUser } from '@/lib/auth/store';
-import { listAccountsWithBalance } from '@/lib/db/repositories/accounts';
+import { listAccountsWithBalance, owedLoans } from '@/lib/db/repositories/accounts';
 import { groupByDay, listTransactions } from '@/lib/db/repositories/transactions';
 import { useLocalQuery } from '@/lib/db/useLocalQuery';
 import { moneyColors } from '@/theme';
@@ -42,7 +42,7 @@ export default function LoansScreen() {
   // Only your own loans: one shared with you is the owner's to settle.
   const balances = people.filter((a) => a.userId === user.id).map((a) => a.balance);
   const theyOwe = addPoisha(...balances.filter((b) => b > 0));
-  const youOwe = -addPoisha(...balances.filter((b) => b < 0)) as Poisha;
+  const youOwe = -addPoisha(...owedLoans(people, user.id).map((a) => a.balance)) as Poisha;
   const target = selected ?? people[0]?.id;
   const add = (params: Record<string, string>) => router.push({ pathname: '/transaction/[id]', params: { id: 'new', ...params } });
 
@@ -62,7 +62,7 @@ export default function LoansScreen() {
             {t('loans.receive')}
           </Button>
           {/* An old loan whose money is gone: adds the debt and the expense, leaves the wallet alone. */}
-          <Button mode="contained-tonal" icon="history" onPress={() => add({ type: 'expense', loanId: target })}>
+          <Button mode="contained-tonal" icon="history" onPress={() => add({ loanId: target })}>
             {t('loans.spent')}
           </Button>
         </View>

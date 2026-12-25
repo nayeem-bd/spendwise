@@ -5,7 +5,7 @@ import { defaultRowId } from '../defaults';
 import { outbox } from '../schema';
 import { seedDefaults } from '../seed';
 import type { LocalDb } from '../types';
-import { createAccount, listAccountsWithBalance } from './accounts';
+import { createAccount, listAccountsWithBalance, owedLoans } from './accounts';
 import { deleteCategory } from './categories';
 import { categoryComparison, dailyExpense, expenseByCategory, frequentNotes, monthlyTrend, monthTotals, spendingPace } from './summary';
 import { deleteTransaction, listTransactions, saveSpentLoan, saveTransaction, type EntryInput } from './transactions';
@@ -183,8 +183,11 @@ describe('loans', () => {
     const owed = () => listAccountsWithBalance(db, 'loans').map((a) => a.balance);
     const before = cashBalance();
     const balance = monthTotals(db, '2026-10').balance;
-    saveSpentLoan(db, USER, { type: 'expense', amount: 500000 as Poisha, accountId: cash, categoryId: food, note: null, occurredOn: '2026-10-05' }, rahim);
+    saveSpentLoan(db, USER, { amount: 500000 as Poisha, accountId: cash, categoryId: food, note: null, occurredOn: '2026-10-05' }, rahim);
     expect(owed()).toEqual([-500000]);
+    const loans = listAccountsWithBalance(db, 'loans');
+    expect(owedLoans(loans, USER).map((a) => a.id)).toEqual([rahim]);
+    expect(owedLoans(loans, 'someone-else')).toEqual([]);
     expect(cashBalance()).toBe(before);
     expect(monthTotals(db, '2026-10')).toMatchObject({ expense: 560050, balance });
     expect(expenseByCategory(db, '2026-10').find((c) => c.categoryId === food)?.total).toBe(550050);
@@ -196,8 +199,10 @@ describe('loans', () => {
   it('an already spent loan saves both rows or neither', () => {
     const counts = () => [listTransactions(db).length, db.select().from(outbox).all().length];
     const before = counts();
-    const input = { type: 'expense', amount: 500000 as Poisha, accountId: cash, categoryId: '', note: null, occurredOn: '2026-10-05' } as const;
-    expect(() => saveSpentLoan(db, USER, input, rahim)).toThrow('Pick a category');
+    const input = { amount: 500000 as Poisha, accountId: cash, categoryId: food, note: null, occurredOn: '2026-10-05' };
+    expect(() => saveSpentLoan(db, USER, { ...input, categoryId: '' }, rahim)).toThrow('Pick a category');
+    // Fails on the second row: the expense already written is rolled back.
+    expect(() => saveSpentLoan(db, USER, input, '')).toThrow('Pick the account to move from');
     expect(counts()).toEqual(before);
   });
 

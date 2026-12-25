@@ -70,8 +70,6 @@ export const en = {
   'transaction.account': 'Account',
   'transaction.previousDay': 'Previous day',
   'transaction.nextDay': 'Next day',
-  'transaction.previousMonth': 'Previous month',
-  'transaction.nextMonth': 'Next month',
   'transaction.note': 'Note (optional)',
   'transaction.repeat': 'Repeat',
   'transaction.partOfRecurring': 'Part of a repeating transaction',

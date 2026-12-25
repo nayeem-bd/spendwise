@@ -70,11 +70,13 @@ export function saveTransaction(db: LocalDb, userId: string, input: TransactionI
  * A loan whose money is already spent: borrowed into the account and spent from
  * it, so the account's balance stays put while the debt and the expense both count.
  */
-export function saveSpentLoan(db: LocalDb, userId: string, input: EntryInput, loanId: string): Transaction {
-  const { amount, accountId, note, occurredOn } = input;
+export function saveSpentLoan(db: LocalDb, userId: string, input: Common & { categoryId: string }, loanId: string): Transaction {
+  const { categoryId, ...common } = input;
   return db.transaction((tx) => {
-    saveTransaction(tx, userId, { type: 'transfer', amount, accountId: loanId, toAccountId: accountId, note, occurredOn });
-    return saveTransaction(tx, userId, input);
+    // The expense first: the user's mistakes (no category) throw before anything is written and screens refresh.
+    const expense = saveTransaction(tx, userId, { ...common, type: 'expense', categoryId });
+    saveTransaction(tx, userId, { ...common, type: 'transfer', accountId: loanId, toAccountId: common.accountId });
+    return expense;
   });
 }
 

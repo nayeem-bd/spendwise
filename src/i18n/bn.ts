@@ -63,8 +63,6 @@ export const bn: Record<StringKey, string> = {
   'transaction.account': 'অ্যাকাউন্ট',
   'transaction.previousDay': 'আগের দিন',
   'transaction.nextDay': 'পরের দিন',
-  'transaction.previousMonth': 'আগের মাস',
-  'transaction.nextMonth': 'পরের মাস',
   'transaction.note': 'নোট (ঐচ্ছিক)',
   'transaction.repeat': 'পুনরাবৃত্তি',
   'transaction.partOfRecurring': 'একটি নিয়মিত লেনদেনের অংশ',

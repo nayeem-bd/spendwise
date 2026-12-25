@@ -20,7 +20,7 @@ import { budgetCrossings, budgetStatuses, type BudgetStatus } from '@/lib/db/rep
 import { listCategories } from '@/lib/db/repositories/categories';
 import { createRecurring, getRecurring, materializeRecurring } from '@/lib/db/repositories/recurring';
 import { frequentNotes } from '@/lib/db/repositories/summary';
-import { deleteTransaction, getTransaction, saveSpentLoan, saveTransaction, type EntryInput, type TransactionInput } from '@/lib/db/repositories/transactions';
+import { deleteTransaction, getTransaction, saveSpentLoan, saveTransaction, type TransactionInput } from '@/lib/db/repositories/transactions';
 import type { Account } from '@/lib/db/schema';
 import { useLocalQuery } from '@/lib/db/useLocalQuery';
 import { translate, translateError, useT, type StringKey } from '@/i18n/i18n';
@@ -75,7 +75,7 @@ export default function TransactionScreen() {
   // The link would lead to "no longer exists" once its rule is deleted.
   const [ruleId] = useState(() => (existing?.recurringId && getRecurring(getDb(), existing.recurringId) ? existing.recurringId : null));
 
-  const [type, setType] = useState<TxType>(existing?.type ?? params.type ?? 'expense');
+  const [type, setType] = useState<TxType>(spentLoan ? 'expense' : (existing?.type ?? params.type ?? 'expense'));
   const [amountText, setAmountText] = useState(existing ? poishaToInput(existing.amount) : '');
   const [categoryId, setCategoryId] = useState<string | null>(existing?.categoryId ?? null);
   const [accountId, setAccountId] = useState<string | null>(existing?.accountId ?? params.accountId ?? null);
@@ -181,7 +181,7 @@ export default function TransactionScreen() {
         if (occurredOn > todayISO()) showNotice(t('recurring.startsLater', { frequency: t(`repeat.${repeat}`), day: f.day(occurredOn) }));
       } else {
         const saved = spentLoan
-          ? saveSpentLoan(getDb(), user.id, input as EntryInput, spentLoan.id) // no type switch here: always an expense
+          ? saveSpentLoan(getDb(), user.id, { ...common, categoryId: categoryId ?? '' }, spentLoan.id)
           : saveTransaction(getDb(), user.id, input, isNew ? undefined : params.id);
         for (const photo of pendingPhotos) addAttachment(getDb(), user.id, saved.id, photo);
       }
@@ -268,7 +268,7 @@ export default function TransactionScreen() {
 
       <View style={styles.dateRow}>
         {spentLoan && (
-          <IconButton style={styles.dateArrow} icon="chevron-double-left" accessibilityLabel={t('transaction.previousMonth')} onPress={() => setOccurredOn(shiftMonth(occurredOn, -1))} />
+          <IconButton style={styles.dateArrow} icon="chevron-double-left" accessibilityLabel={t('month.previous')} onPress={() => setOccurredOn(shiftMonth(occurredOn, -1))} />
         )}
         <IconButton style={spentLoan && styles.dateArrow} icon="chevron-left" accessibilityLabel={t('transaction.previousDay')} onPress={() => setOccurredOn(addDays(occurredOn, -1))} />
         <Button compact={!!spentLoan} style={spentLoan && styles.dateFixed} icon="calendar" onPress={() => setOccurredOn(todayISO())}>
@@ -276,7 +276,7 @@ export default function TransactionScreen() {
         </Button>
         <IconButton style={spentLoan && styles.dateArrow} icon="chevron-right" accessibilityLabel={t('transaction.nextDay')} onPress={() => setOccurredOn(addDays(occurredOn, 1))} />
         {spentLoan && (
-          <IconButton style={styles.dateArrow} icon="chevron-double-right" accessibilityLabel={t('transaction.nextMonth')} onPress={() => setOccurredOn(shiftMonth(occurredOn, 1))} />
+          <IconButton style={styles.dateArrow} icon="chevron-double-right" accessibilityLabel={t('month.next')} onPress={() => setOccurredOn(shiftMonth(occurredOn, 1))} />
         )}
       </View>
 

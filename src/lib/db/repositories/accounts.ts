@@ -86,6 +86,9 @@ export function listAccountsWithBalance(db: LocalDb, kind: AccountKind, asOf?: s
     .all() as AccountWithBalance[];
 }
 
+/** The loans you still have to pay back. One shared with you is its owner's to settle. */
+export const owedLoans = (loans: AccountWithBalance[], userId: string) => loans.filter((a) => a.userId === userId && a.balance < 0);
+
 export function getAccount(db: LocalDb, id: string): Account | undefined {
   return db.select().from(accounts).where(eq(accounts.id, id)).get();
 }
