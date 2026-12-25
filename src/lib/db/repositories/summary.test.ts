@@ -2,12 +2,13 @@ import { createTestDb } from '@/test/testDb';
 import type { Poisha } from '@/utils/money';
 
 import { defaultRowId } from '../defaults';
+import { outbox } from '../schema';
 import { seedDefaults } from '../seed';
 import type { LocalDb } from '../types';
-import { createAccount, listAccountsWithBalance } from './accounts';
+import { createAccount, listAccountsWithBalance, owedLoans } from './accounts';
 import { deleteCategory } from './categories';
 import { categoryComparison, dailyExpense, expenseByCategory, frequentNotes, monthlyTrend, monthTotals, spendingPace } from './summary';
-import { deleteTransaction, listTransactions, saveTransaction, type EntryInput } from './transactions';
+import { deleteTransaction, listTransactions, saveSpentLoan, saveTransaction, type EntryInput } from './transactions';
 
 const USER = '11111111-1111-1111-1111-111111111111';
 const food = defaultRowId(USER, 'category', 'food');
@@ -175,6 +176,34 @@ describe('loans', () => {
     expect(listAccountsWithBalance(db, 'regular').map((a) => a.name)).not.toContain('Rahim');
     expect(listTransactions(db, { scope: 'loans' }).length).toBe(2);
     expect(listTransactions(db, { scope: 'main', month: '2026-10' }).length).toBe(4);
+  });
+
+  it('an already spent loan adds the debt and the expense, and leaves the wallet and month balance alone', () => {
+    const cashBalance = () => listAccountsWithBalance(db, 'regular').find((a) => a.id === cash)!.balance;
+    const owed = () => listAccountsWithBalance(db, 'loans').map((a) => a.balance);
+    const before = cashBalance();
+    const balance = monthTotals(db, '2026-10').balance;
+    saveSpentLoan(db, USER, { amount: 500000 as Poisha, accountId: cash, categoryId: food, note: null, occurredOn: '2026-10-05' }, rahim);
+    expect(owed()).toEqual([-500000]);
+    const loans = listAccountsWithBalance(db, 'loans');
+    expect(owedLoans(loans, USER).map((a) => a.id)).toEqual([rahim]);
+    expect(owedLoans(loans, 'someone-else')).toEqual([]);
+    expect(cashBalance()).toBe(before);
+    expect(monthTotals(db, '2026-10')).toMatchObject({ expense: 560050, balance });
+    expect(expenseByCategory(db, '2026-10').find((c) => c.categoryId === food)?.total).toBe(550050);
+    transfer(500000, cash, rahim, '2026-11-05');
+    expect(owed()).toEqual([0]);
+    expect(cashBalance()).toBe(before - 500000);
+  });
+
+  it('an already spent loan saves both rows or neither', () => {
+    const counts = () => [listTransactions(db).length, db.select().from(outbox).all().length];
+    const before = counts();
+    const input = { amount: 500000 as Poisha, accountId: cash, categoryId: food, note: null, occurredOn: '2026-10-05' };
+    expect(() => saveSpentLoan(db, USER, { ...input, categoryId: '' }, rahim)).toThrow('Pick a category');
+    // Fails on the second row: the expense already written is rolled back.
+    expect(() => saveSpentLoan(db, USER, input, '')).toThrow('Pick the account to move from');
+    expect(counts()).toEqual(before);
   });
 
   it('borrowing from savings raises the balance and lowers the savings total', () => {

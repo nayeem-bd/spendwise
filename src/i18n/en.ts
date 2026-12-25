@@ -352,6 +352,8 @@ export const en = {
   'loans.edit': 'Edit person',
   'loans.give': 'Give',
   'loans.receive': 'Receive',
+  'loans.spent': 'Already spent',
+  'loans.spentTitle': 'Loan already spent · {name}',
   'loans.owesYou': 'Owes you {amount}',
   'loans.owedByYou': 'You owe {amount}',
   'loans.settled': 'Settled',

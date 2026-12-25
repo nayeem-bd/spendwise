@@ -66,6 +66,20 @@ export function saveTransaction(db: LocalDb, userId: string, input: TransactionI
   return upsertRow(db, transactions, { id: newId(), userId, ...valid, recurringId: null });
 }
 
+/**
+ * A loan whose money is already spent: borrowed into the account and spent from
+ * it, so the account's balance stays put while the debt and the expense both count.
+ */
+export function saveSpentLoan(db: LocalDb, userId: string, input: Common & { categoryId: string }, loanId: string): Transaction {
+  const { categoryId, ...common } = input;
+  return db.transaction((tx) => {
+    // The expense first: the user's mistakes (no category) throw before anything is written and screens refresh.
+    const expense = saveTransaction(tx, userId, { ...common, type: 'expense', categoryId });
+    saveTransaction(tx, userId, { ...common, type: 'transfer', accountId: loanId, toAccountId: common.accountId });
+    return expense;
+  });
+}
+
 export function deleteTransaction(db: LocalDb, id: string): void {
   softDeleteRow(db, transactions, id);
   deleteAttachmentsOf(db, id);
