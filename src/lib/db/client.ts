@@ -43,15 +43,20 @@ export function openDb(): Promise<Db> {
   return opening;
 }
 
+/** Closes the connection (which drops any transaction left open on it) so the next openDb() starts fresh. */
+export async function closeDb(): Promise<void> {
+  await handle?.closeAsync().catch(() => undefined); // a corrupt file may refuse to close cleanly
+  handle = null;
+  instance = null;
+  opening = null;
+}
+
 /**
  * Deletes the damaged local file so the next openDb() starts empty. Unsynced
  * changes in it are lost; everything synced comes back on the next pull.
  */
 export async function resetDatabase(): Promise<void> {
-  await handle?.closeAsync().catch(() => undefined); // a corrupt file may refuse to close cleanly
-  handle = null;
-  instance = null;
-  opening = null;
+  await closeDb();
   await deleteDatabaseAsync(DATABASE_NAME);
 }
 

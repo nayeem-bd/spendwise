@@ -110,10 +110,10 @@ export function syncNow(): Promise<void> {
     rerun = true;
     return running;
   }
-  if (retryTimer) clearTimeout(retryTimer);
   running = (async () => {
     do {
       rerun = false;
+      if (retryTimer) clearTimeout(retryTimer);
       await runOnce(forUser);
     } while (rerun && userId === forUser);
   })().finally(() => {

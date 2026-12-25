@@ -64,6 +64,12 @@ export function monthRange(month: string): { start: string; end: string } {
   return { start: `${month}-01`, end: `${month}-${pad(lastDay)}` };
 }
 
+/** `day` (default: the same day) `n` months away, clamped to short months: 31 Mar − 1 → 28 Feb. */
+export function shiftMonth(iso: string, n: number, day = Number(iso.slice(8))): string {
+  const { end } = monthRange(addMonths(monthOf(iso), n));
+  return end.slice(0, 8) + pad(Math.min(day, Number(end.slice(8))));
+}
+
 /** Days of `month` still ahead, counting today: the whole month if it is in the future, 0 if it is over. */
 export function daysLeftInMonth(month: string, today = todayISO()): number {
   const { start, end } = monthRange(month);
@@ -82,8 +88,6 @@ export function formatMonth(month: string, lang: Lang = 'en'): string {
 
 export type Frequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
-const daysInMonth = (year: number, month1: number) => new Date(Date.UTC(year, month1, 0)).getUTCDate();
-
 /**
  * The occurrence after `iso`. Monthly and yearly keep the original day of
  * month (`anchorDay`), clamped to short months: an anchor of 31 gives
@@ -92,20 +96,7 @@ const daysInMonth = (year: number, month1: number) => new Date(Date.UTC(year, mo
 export function nextOccurrence(iso: string, frequency: Frequency, anchorDay: number): string {
   if (frequency === 'daily') return addDays(iso, 1);
   if (frequency === 'weekly') return addDays(iso, 7);
-  const [y, m] = iso.split('-').map(Number);
-  let year = y!;
-  let month = m!;
-  if (frequency === 'monthly') {
-    month += 1;
-    if (month > 12) {
-      month = 1;
-      year += 1;
-    }
-  } else {
-    year += 1;
-  }
-  const day = Math.min(anchorDay, daysInMonth(year, month));
-  return `${year}-${pad(month)}-${pad(day)}`;
+  return shiftMonth(iso, frequency === 'monthly' ? 1 : 12, anchorDay);
 }
 
 /** How far through `month` today is (0–1, counting today as done), or null unless it is the current month. */

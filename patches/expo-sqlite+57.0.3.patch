@@ -44,6 +44,50 @@ index 7fba380..4e0e619 100644
    }
  
    const length = new Uint32Array(resultArray.buffer, 0, 1)[0];
+diff --git a/node_modules/expo-sqlite/web/wa-sqlite/AccessHandlePoolVFS.js b/node_modules/expo-sqlite/web/wa-sqlite/AccessHandlePoolVFS.js
+index 046fe6f..f05f3bf 100644
+--- a/node_modules/expo-sqlite/web/wa-sqlite/AccessHandlePoolVFS.js
++++ b/node_modules/expo-sqlite/web/wa-sqlite/AccessHandlePoolVFS.js
+@@ -24,6 +24,23 @@ const PERSISTENT_FILE_TYPES =
+ 
+ const DEFAULT_CAPACITY = 6;
+ 
++// Safari grants a file only its current size when it is opened, and asks the
++// page's main thread for more when a write grows it. The synchronous API blocks
++// that thread until the write returns, so both wait ("Sync operation timeout").
++// Ask up front, during the async open; the grant lasts as long as the handle.
++const RESERVED_BYTES = 64 * 1024 * 1024;
++
++function reserveSpace(accessHandle) {
++  const size = accessHandle.getSize();
++  try {
++    accessHandle.truncate(size + RESERVED_BYTES);
++  } catch (e) {
++    console.warn('Could not reserve storage space', e); // e.g. over quota: carry on without it
++  } finally {
++    accessHandle.truncate(size);
++  }
++}
++
+ /**
+  * This VFS uses the updated Access Handle API with all synchronous methods
+  * on FileSystemSyncAccessHandle (instead of just read and write). It will
+@@ -263,6 +280,7 @@ export class AccessHandlePoolVFS extends FacadeVFS {
+       const name = Math.random().toString(36).replace('0.', '');
+       const handle = await this.#directoryHandle.getFileHandle(name, { create: true });
+       const accessHandle = await handle.createSyncAccessHandle();
++      reserveSpace(accessHandle);
+       this.#mapAccessHandleToName.set(accessHandle, name);
+ 
+       this.#setAssociatedPath(accessHandle, '', 0);
+@@ -305,6 +323,7 @@ export class AccessHandlePoolVFS extends FacadeVFS {
+     await Promise.all(
+       files.map(async ([name, handle]) => {
+         const accessHandle = await handle.createSyncAccessHandle();
++        reserveSpace(accessHandle);
+         this.#mapAccessHandleToName.set(accessHandle, name);
+         const path = this.#getAssociatedPath(accessHandle);
+         if (path) {
 diff --git a/node_modules/expo-sqlite/web/worker.ts b/node_modules/expo-sqlite/web/worker.ts
 index deaf721..cb47525 100644
 --- a/node_modules/expo-sqlite/web/worker.ts

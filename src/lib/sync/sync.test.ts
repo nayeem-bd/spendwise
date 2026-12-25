@@ -1,3 +1,4 @@
+import { onTablesChanged } from '@/lib/db/changes';
 import { defaultRowId } from '@/lib/db/defaults';
 import { createAccount, getAccount, listAccountsWithBalance, updateAccount } from '@/lib/db/repositories/accounts';
 import { createCategory } from '@/lib/db/repositories/categories';
@@ -250,4 +251,15 @@ describe('savings and loan accounts across devices', () => {
     phoneB.transaction((tx) => applyServerRows(tx, 'accounts', [row])); // new on this phone: column default
     expect(getAccount(phoneB, rahim.id)?.loan).toBe(false);
   });
+});
+
+it('a push, failed or not, is not announced as a new local edit, which would make the engine sync again at once', async () => {
+  saveTransaction(phoneA, USER, expense());
+  const announced: string[] = [];
+  const off = onTablesChanged((tables) => announced.push(...tables));
+  server.failNextPush = true;
+  await expect(pushAll(phoneA, server.backend())).rejects.toThrow();
+  await pushAll(phoneA, server.backend());
+  off();
+  expect(announced).toEqual(['transactions']);
 });

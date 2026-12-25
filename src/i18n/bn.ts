@@ -332,6 +332,8 @@ export const bn: Record<StringKey, string> = {
   'loans.edit': 'ব্যক্তি সম্পাদনা',
   'loans.give': 'দিলাম',
   'loans.receive': 'পেলাম',
+  'loans.spent': 'আগেই খরচ হয়েছে',
+  'loans.spentTitle': 'আগেই খরচ হওয়া ধার · {name}',
   'loans.owesYou': 'আপনি পাবেন {amount}',
   'loans.owedByYou': 'আপনি দেবেন {amount}',
   'loans.settled': 'পরিশোধিত',

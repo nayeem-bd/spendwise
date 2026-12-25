@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
-import { Button, Text, useTheme } from 'react-native-paper';
+import { Button, Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
 
 import { PullToRefresh } from '@/components/PullToRefresh';
 import { AddButtons } from '@/components/AddButtons';
@@ -13,6 +13,8 @@ import { Section } from '@/components/Section';
 import { TransactionRow } from '@/components/TransactionRow';
 import { useSyncRefresh } from '@/components/useSyncRefresh';
 import { EmptyState } from '@/components/EmptyState';
+import { useUser } from '@/lib/auth/store';
+import { listAccountsWithBalance, owedLoans } from '@/lib/db/repositories/accounts';
 import { budgetStatuses } from '@/lib/db/repositories/budgets';
 import { dailyExpense, expenseByCategory, monthTotals, spendingPace, type CategoryTotal } from '@/lib/db/repositories/summary';
 import { listTransactions } from '@/lib/db/repositories/transactions';
@@ -23,7 +25,7 @@ import { useLocalQuery } from '@/lib/db/useLocalQuery';
 import { useMonthStore } from '@/store/month';
 import { moneyColors } from '@/theme';
 import { daysLeftInMonth, todayISO } from '@/utils/date';
-import type { Poisha } from '@/utils/money';
+import { addPoisha, type Poisha } from '@/utils/money';
 
 const FALLBACK_COLOR = '#9E9E9E';
 
@@ -115,6 +117,7 @@ export default function HomeScreen() {
             </Section>
           </View>
           <View style={page.column}>
+            <OwedCard style={styles.flush} />
             {breakdown}
             {recentList}
           </View>
@@ -126,12 +129,45 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={[page.list, styles.content]} refreshControl={refresh}>
+        <OwedCard />
         {overview}
         {breakdown}
         {recentList}
       </ScrollView>
       <AddButtons />
     </View>
+  );
+}
+
+/** Reminder of the loans still to pay back, whatever month is shown. */
+function OwedCard({ style }: { style?: ViewStyle }) {
+  const theme = useTheme();
+  const f = useFormat();
+  const name = useDisplayName();
+  const user = useUser();
+  const owed = useLocalQuery((db) => owedLoans(listAccountsWithBalance(db, 'loans'), user.id), ['accounts', 'transactions'], [user.id]);
+  if (owed.length === 0) return null;
+  const color = theme.colors.onErrorContainer;
+  return (
+    <TouchableRipple
+      onPress={() => router.push('/loans')}
+      accessibilityRole="button"
+      borderless
+      style={[styles.owed, { backgroundColor: theme.colors.errorContainer }, style]}
+    >
+      <View style={styles.owedRow}>
+        <Icon source="handshake" size={24} color={color} />
+        <View style={styles.shareBody}>
+          <Text variant="titleMedium" style={[styles.number, { color }]}>
+            {f.loan(addPoisha(...owed.map((a) => a.balance)))}
+          </Text>
+          <Text variant="bodyMedium" style={[styles.number, { color }]}>
+            {owed.map((a) => `${name(a.id, a.name)} ${f.money(-a.balance as Poisha)}`).join(' · ')}
+          </Text>
+        </View>
+        <Icon source="chevron-right" size={24} color={color} />
+      </View>
+    </TouchableRipple>
   );
 }
 
@@ -210,6 +246,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingBottom: 16, paddingTop: 8 },
   flush: { marginHorizontal: 0 },
+  owed: { marginHorizontal: 16, marginTop: 8, marginBottom: 8, borderRadius: 16 },
+  owedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
   chart: { alignItems: 'center', marginVertical: 8 },
   centerAmount: { maxWidth: '70%' },
   number: { fontVariant: ['tabular-nums'] },
