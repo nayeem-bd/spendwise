@@ -21,7 +21,7 @@ export function MonthTotals({ totals, dense = false, onCard = false }: { totals:
   const fontSize = longest > 11 ? 12 : dense || longest > 9 ? 14 : 16;
   return (
     <View style={[styles.row, dense && styles.denseRow]}>
-      <Total label={t('type.income')} value={f.money(totals.income)} color={colors.income} dense={dense} fontSize={fontSize} tile={tile} />
+      <Total label={t('type.income')} value={f.money(totals.income)} color={colors.income} dense={dense} fontSize={fontSize} tile={tile} caption={totals.carried > 0 ? t('home.carried', { amount: f.money(totals.carried) }) : undefined} />
       <Total label={t('type.expense')} value={f.money(totals.expense)} color={theme.colors.onSurface} dense={dense} fontSize={fontSize} tile={tile} />
       <Total
         label={t('home.balance')}
@@ -55,7 +55,7 @@ export function Total({ label, value, color, dense, fontSize, tile, caption }: T
         {value}
       </Text>
       {caption && (
-        <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
+        <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={2}>
           {caption}
         </Text>
       )}

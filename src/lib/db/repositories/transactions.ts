@@ -9,7 +9,7 @@ import { newId } from '../id';
 import { accounts, categories, recurringRules, transactions, type Transaction } from '../schema';
 import type { LocalDb } from '../types';
 import { patchRow, softDeleteRow, upsertRow } from '../write';
-import { touchesHidden, touchesLoan, touchesSavings } from './accounts';
+import { carryoverCategoryId, touchesHidden, touchesLoan, touchesSavings } from './accounts';
 import { deleteAttachmentsOf } from './attachments';
 import { ValidationError } from './validate';
 
@@ -172,12 +172,15 @@ export function searchTransactions(db: LocalDb, filter: TransactionFilter, limit
   return selectList(db, and(...conditions), limit);
 }
 
-/** Income and expense totals of a list (transfers excluded). */
+/** Money carried over from last month: already counted as income when it came in. */
+const isCarried = (t: TransactionListItem) => t.type === 'income' && t.categoryId === carryoverCategoryId(t.userId);
+
+/** Income and expense totals of a list (transfers and carried-over balances excluded). */
 export function totalsOf(items: readonly TransactionListItem[]): { income: Poisha; expense: Poisha } {
   let income = 0;
   let expense = 0;
   for (const t of items) {
-    if (t.type === 'income') income += t.amount;
+    if (t.type === 'income') income += isCarried(t) ? 0 : t.amount;
     else if (t.type === 'expense') expense += t.amount;
   }
   return { income: income as Poisha, expense: expense as Poisha };
@@ -185,7 +188,7 @@ export function totalsOf(items: readonly TransactionListItem[]): { income: Poish
 
 export type DaySection = { day: string; net: Poisha; data: TransactionListItem[] };
 
-/** Groups a newest-first list into days, with each day's income minus expense (transfers don't count). */
+/** Groups a newest-first list into days, with each day's income minus expense (transfers and carried-over balances don't count). */
 export function groupByDay(items: readonly TransactionListItem[]): DaySection[] {
   const sections: DaySection[] = [];
   for (const item of items) {
@@ -195,7 +198,7 @@ export function groupByDay(items: readonly TransactionListItem[]): DaySection[] 
       sections.push(section);
     }
     section.data.push(item);
-    const signed = item.type === 'income' ? item.amount : item.type === 'expense' ? -item.amount : 0;
+    const signed = item.type === 'income' && !isCarried(item) ? item.amount : item.type === 'expense' ? -item.amount : 0;
     section.net = (section.net + signed) as Poisha;
   }
   return sections;

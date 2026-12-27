@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { onTablesChanged } from '@/lib/db/changes';
 import { getDb, openDb } from '@/lib/db/client';
 import { getMeta } from '@/lib/db/meta';
+import { refreshCarryovers } from '@/lib/db/repositories/carryover';
 import { materializeRecurring } from '@/lib/db/repositories/recurring';
 import { purgeEndedMemberships } from '@/lib/db/repositories/sharing';
 import { outbox } from '@/lib/db/schema';
@@ -51,17 +52,18 @@ function clearTimers() {
   retryTimer = debounceTimer = null;
 }
 
-/** Creates due recurring transactions. Local only, so it runs offline too. */
-function runRecurring() {
+/** Creates due recurring transactions and updates carried-over balances. Local only, so it runs offline too. */
+function runGenerated(forUser: string) {
   try {
     materializeRecurring(getDb(), todayISO());
+    refreshCarryovers(getDb(), forUser);
   } catch (e) {
-    console.warn('Recurring transactions failed', e);
+    console.warn('Recurring transactions or carryover failed', e);
   }
 }
 
 async function runOnce(forUser: string): Promise<void> {
-  runRecurring();
+  runGenerated(forUser);
   const net = await NetInfo.fetch();
   if (net.isConnected === false) {
     set({ status: 'offline', error: null });
@@ -87,7 +89,7 @@ async function runOnce(forUser: string): Promise<void> {
     if (userId !== forUser) return; // signed out meanwhile
     await pullAll(db, backend);
     purgeEndedMemberships(db, forUser); // left or removed from a shared account
-    runRecurring(); // rules or next_run changes may have arrived from another device
+    runGenerated(forUser); // rules, next_run or older transactions may have arrived from another device
     failures = 0;
     set({ status: 'idle', lastSyncedAt: Date.now(), error: null });
   } catch (e) {

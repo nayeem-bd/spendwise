@@ -55,14 +55,15 @@ export function listAccounts(db: LocalDb): Account[] {
  */
 export const carryoverCategoryId = (userId: string) => defaultRowId(userId, 'category', 'carryover');
 
+/** Every carryover category on this device. Carryover rows on an account are written by its owner, so the owners' ids cover them. */
+export const carryoverCategoryIds = (db: LocalDb) =>
+  db.selectDistinct({ userId: accounts.userId }).from(accounts).all().map((o) => carryoverCategoryId(o.userId));
+
 /**
  * Balances are computed from transactions, never stored. `kind` picks regular, savings or loan accounts.
  * `asOf` ('YYYY-MM-DD') gives the balance at the end of that day.
  */
 export function listAccountsWithBalance(db: LocalDb, kind: AccountKind, asOf?: string): AccountWithBalance[] {
-  // Carryover rows on an account are written by its owner, so each owner's category id covers them.
-  const owners = db.selectDistinct({ userId: accounts.userId }).from(accounts).all();
-  const carryover = owners.map((o) => carryoverCategoryId(o.userId));
   const movement = sql<number>`coalesce(sum(case
       when ${transactions.accountId} = ${accounts.id} and ${transactions.type} = 'income' then ${transactions.amount}
       when ${transactions.accountId} = ${accounts.id} then -${transactions.amount}
@@ -76,7 +77,7 @@ export function listAccountsWithBalance(db: LocalDb, kind: AccountKind, asOf?: s
       and(
         isNull(transactions.deletedAt),
         asOf ? lte(transactions.occurredOn, asOf) : undefined,
-        or(isNull(transactions.categoryId), notInArray(transactions.categoryId, carryover)),
+        or(isNull(transactions.categoryId), notInArray(transactions.categoryId, carryoverCategoryIds(db))),
         sql`(${transactions.accountId} = ${accounts.id} or ${transactions.toAccountId} = ${accounts.id})`,
       ),
     )

@@ -1,17 +1,20 @@
-import { and, between, count, desc, eq, isNotNull, isNull, max, not, sql, sum } from 'drizzle-orm';
+import { and, between, count, desc, eq, inArray, isNotNull, isNull, max, not, notInArray, or, sql, sum } from 'drizzle-orm';
 
 import { addMonths, monthOf, monthRange } from '@/utils/date';
 import { addPoisha, type Poisha } from '@/utils/money';
 
 import { categories, transactions } from '../schema';
-import { isHiddenAccount, touchesHidden } from './accounts';
+import { carryoverCategoryIds, isHiddenAccount, touchesHidden } from './accounts';
 import type { LocalDb } from '../types';
 
 // Totals are always computed from transactions, never stored.
 // Rows on savings accounts (DPS, emergency fund…) and loans are left out of every total.
 
-/** `saved`: net money moved from regular wallets into savings accounts and loans. `balance` is what's left after it. */
-export type MonthTotals = { income: Poisha; expense: Poisha; saved: Poisha; balance: Poisha };
+/**
+ * `carried`: last month's money brought in by "Carry over balances"; it was income once already, so it isn't in `income`.
+ * `saved`: net money moved from regular wallets into savings accounts and loans. `balance` is what's left of it all.
+ */
+export type MonthTotals = { income: Poisha; carried: Poisha; expense: Poisha; saved: Poisha; balance: Poisha };
 
 export type CategoryTotal = {
   categoryId: string | null;
@@ -28,17 +31,19 @@ const inMonth = (month: string) => {
 };
 
 export function monthTotals(db: LocalDb, month: string): MonthTotals {
+  const isCarried = sql<number>`coalesce(${inArray(transactions.categoryId, carryoverCategoryIds(db))}, 0)`;
   const rows = db
-    .select({ type: transactions.type, total: sum(transactions.amount).mapWith(Number) })
+    .select({ type: transactions.type, isCarried, total: sum(transactions.amount).mapWith(Number) })
     .from(transactions)
     .where(inMonth(month))
-    .groupBy(transactions.type)
+    .groupBy(transactions.type, isCarried)
     .all();
-  const get = (type: 'income' | 'expense') => (rows.find((r) => r.type === type)?.total ?? 0) as Poisha;
+  const get = (type: 'income' | 'expense', carried = false) => (rows.find((r) => r.type === type && !!r.isCarried === carried)?.total ?? 0) as Poisha;
   const income = get('income');
+  const carried = get('income', true);
   const expense = get('expense');
   const saved = savedInMonth(db, month);
-  return { income, expense, saved, balance: addPoisha(income, -expense as Poisha, -saved as Poisha) };
+  return { income, carried, expense, saved, balance: addPoisha(income, carried, -expense as Poisha, -saved as Poisha) };
 }
 
 /** Transfers into savings or loans minus transfers back out (lending lowers it, borrowing raises it). Not expenses, but the money is no longer left to spend. */
@@ -79,7 +84,7 @@ export function expenseByCategory(db: LocalDb, month: string): CategoryTotal[] {
 
 export type MonthPoint = { month: string; income: Poisha; expense: Poisha };
 
-/** Income and expense for `count` months ending at `endMonth`, oldest first, zero-filled. */
+/** Income (without carried-over balances) and expense for `count` months ending at `endMonth`, oldest first, zero-filled. */
 export function monthlyTrend(db: LocalDb, endMonth: string, count = 6): MonthPoint[] {
   const months = Array.from({ length: count }, (_, i) => addMonths(endMonth, i - count + 1));
   const start = monthRange(months[0]!).start;
@@ -88,7 +93,14 @@ export function monthlyTrend(db: LocalDb, endMonth: string, count = 6): MonthPoi
   const rows = db
     .select({ month, type: transactions.type, total: sum(transactions.amount).mapWith(Number) })
     .from(transactions)
-    .where(and(isNull(transactions.deletedAt), between(transactions.occurredOn, start, end), not(touchesHidden)))
+    .where(
+      and(
+        isNull(transactions.deletedAt),
+        between(transactions.occurredOn, start, end),
+        not(touchesHidden),
+        or(isNull(transactions.categoryId), notInArray(transactions.categoryId, carryoverCategoryIds(db))),
+      ),
+    )
     .groupBy(month, transactions.type)
     .all();
   return months.map((m) => {
