@@ -1,0 +1,26 @@
+name: Weekly backup
+
+on:
+  schedule:
+    - cron: '17 20 * * 5' # Saturday 02:17 in Dhaka
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/backup.sh spendwise-backup.sql.gz.enc
+        env:
+          BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spendwise-backup
+          path: spendwise-backup.sql.gz.enc
+          retention-days: 90
+          if-no-files-found: error
