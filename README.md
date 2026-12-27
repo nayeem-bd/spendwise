@@ -83,3 +83,23 @@ scripts/          Web build (PWA tags + Workbox service worker)
 - **Backend:** `npx supabase db push` applies migrations to the cloud project.
 - **Android:** EAS preview APK (above). New native modules need a new build; JS-only changes can go out with `eas update`.
 - **iPhone:** use the PWA (Safari → Share → Add to Home Screen).
+
+## Backup
+
+`.github/workflows/backup.yml` saves an encrypted copy of the cloud database every Saturday (Dhaka time), kept for 90 days under the repo's **Actions** tab. It covers all entries and logins, not receipt photos.
+
+**Set up once:** in GitHub, Settings → Secrets and variables → Actions, add:
+
+- `BACKUP_DB_URL`: Supabase dashboard → Connect → **Session pooler** connection string, with the database password filled in (GitHub can't reach the direct one, which is IPv6 only).
+- `BACKUP_PASSPHRASE`: a long random passphrase. Keep a copy in your password manager: without it the backups can't be opened.
+
+Then run it once from Actions → Weekly backup → Run workflow. GitHub emails you if a run fails, and pauses the schedule after 60 days without a commit (it emails first; press **Enable**).
+
+**Restore** into a new, empty Supabase project, after `npx supabase db push` (needs Docker). Unzip the downloaded artifact, then:
+
+```bash
+export BACKUP_PASSPHRASE='…' DB_URL='…'
+(echo 'set session_replication_role = replica;'
+ openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BACKUP_PASSPHRASE -in spendwise-backup.sql.gz.enc | gunzip) |
+  docker run --rm -i postgres:17 psql -v ON_ERROR_STOP=1 --single-transaction "$DB_URL"
+```

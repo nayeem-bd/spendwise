@@ -155,6 +155,9 @@ export const bn: Record<StringKey, string> = {
   'account.balanceInvalid': 'শুরুর ব্যালান্স টাকায় লিখুন, যেমন ১৫০০ বা ১৫০০.৫০',
   'account.delete': 'অ্যাকাউন্ট মুছুন',
   'account.deleteTitle': 'অ্যাকাউন্ট মুছবেন?',
+  'account.deleteBalance': 'এর ব্যালেন্স {amount}। মুছলে তা আপনার মোট থেকে বাদ যাবে। টাকা রাখতে চাইলে আগে অন্য অ্যাকাউন্টে ট্রান্সফার করুন।',
+  'account.deleteLoan': 'এই ধার এখনো শোধ হয়নি: {status}। মুছলে তা ধারের তালিকা থেকে বাদ যাবে।',
+  'account.deleteRepeats': 'এই অ্যাকাউন্টের পুনরাবৃত্ত লেনদেন বন্ধ হয়ে যাবে।',
   'account.deleteMessage': 'আগের লেনদেনে এই অ্যাকাউন্টের নাম থেকে যাবে। নতুন লেনদেনে আর বেছে নেওয়া যাবে না।',
 
   'settings.manage': 'পরিচালনা',
@@ -287,6 +290,7 @@ export const bn: Record<StringKey, string> = {
   'home.today': 'আজ',
   'home.avgPerDay': 'দিনে গড়',
   'home.leftPerDay': 'দিনে বাকি',
+  'home.carried': '{amount} জের',
   'home.saved': '{percent}% সঞ্চয়',
   'home.count1': '১টি লেনদেন',
   'home.count': '{count}টি লেনদেন',

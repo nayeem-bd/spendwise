@@ -168,6 +168,9 @@ export const en = {
   'account.balanceInvalid': 'Enter the starting balance in taka, e.g. 1500 or 1500.50',
   'account.delete': 'Delete account',
   'account.deleteTitle': 'Delete account?',
+  'account.deleteBalance': 'Its balance is {amount}. Deleting it takes that out of your total. To keep the money, transfer it to another account first.',
+  'account.deleteLoan': "This loan isn't settled: {status}. Deleting it removes that from your loans.",
+  'account.deleteRepeats': 'Repeating transactions that use it will stop.',
   'account.deleteMessage': "Past transactions keep this account's name. You won't be able to pick it for new ones.",
 
   // Settings
@@ -307,6 +310,7 @@ export const en = {
   'home.today': 'Today',
   'home.avgPerDay': 'Avg/day',
   'home.leftPerDay': 'Left/day',
+  'home.carried': '{amount} carried over',
   'home.saved': '{percent}% saved',
   'home.count1': '1 transaction',
   'home.count': '{count} transactions',

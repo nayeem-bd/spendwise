@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, lte } from 'drizzle-orm';
 
 import { nextOccurrence, type Frequency } from '@/utils/date';
 import type { Poisha } from '@/utils/money';
@@ -98,12 +98,23 @@ export function deleteRecurring(db: LocalDb, id: string): void {
   softDeleteRow(db, recurringRules, id);
 }
 
+/** Stops rules whose wallet (or transfer destination) was deleted, on this device or another. */
+function stopRulesOfDeletedAccounts(db: LocalDb): void {
+  const gone = new Set(db.select({ id: accounts.id }).from(accounts).where(isNotNull(accounts.deletedAt)).all().map((a) => a.id));
+  if (gone.size === 0) return;
+  for (const rule of db.select().from(recurringRules).where(isNull(recurringRules.deletedAt)).all()) {
+    const { accountId, toAccountId } = asTemplate(rule.template);
+    if (gone.has(accountId) || (toAccountId && gone.has(toAccountId))) deleteRecurring(db, rule.id);
+  }
+}
+
 /**
  * Creates every occurrence due up to `today` for active rules and moves each
  * rule's next_run forward. Safe to run repeatedly and on several devices.
  * Returns the number of transactions created.
  */
 export function materializeRecurring(db: LocalDb, today: string): number {
+  stopRulesOfDeletedAccounts(db);
   const due = db
     .select()
     .from(recurringRules)

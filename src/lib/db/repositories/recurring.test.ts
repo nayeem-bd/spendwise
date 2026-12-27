@@ -8,11 +8,12 @@ import { defaultRowId } from '../defaults';
 import { outbox, transactions } from '../schema';
 import { seedDefaults } from '../seed';
 import type { LocalDb } from '../types';
-import { listAccountsWithBalance } from './accounts';
+import { createAccount, deleteAccount, listAccountsWithBalance } from './accounts';
 import {
   createRecurring,
   deleteRecurring,
   getRecurring,
+  listRecurring,
   materializeRecurring,
   occurrenceId,
   updateRecurring,
@@ -180,4 +181,15 @@ it('generated rows are stamped with the start of the occurrence date in the earl
   const row = db.select().from(transactions).all()[0];
   // 2026-08-31 00:00 at UTC+14, so a delete made that morning in Dhaka (UTC+6) is newer and wins LWW.
   expect(row).toMatchObject({ id: occurrenceId(rule.id, '2026-08-31'), createdAt: '2026-08-30T10:00:00.000Z', updatedAt: '2026-08-30T10:00:00.000Z' });
+});
+
+it('deleting a wallet stops its rules, also as a transfer destination, and leaves the others', () => {
+  const wallet = createAccount(db, USER, { name: 'Old', initialBalance: p(0), icon: 'wallet', color: '#000000' });
+  const common = { amount: p(100), note: null, occurredOn: '2026-08-01' };
+  createRecurring(db, USER, { ...common, type: 'expense', categoryId: rent, accountId: wallet.id }, 'monthly');
+  createRecurring(db, USER, { ...common, type: 'transfer', accountId: cash, toAccountId: wallet.id }, 'monthly');
+  const kept = monthlyRent('2026-08-01');
+  deleteAccount(db, wallet.id);
+  expect(materializeRecurring(db, '2026-08-15')).toBe(1);
+  expect(listRecurring(db).map((r) => r.id)).toEqual([kept.id]);
 });

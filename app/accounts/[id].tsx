@@ -9,9 +9,11 @@ import { ACCOUNT_ICONS, ColorPicker, COLORS, IconPicker } from '@/components/pic
 import { SharingSection } from '@/components/SharingSection';
 import { translate, translateError, useT } from '@/i18n/i18n';
 import { useDisplayName } from '@/i18n/names';
+import { useFormat } from '@/i18n/useFormat';
 import { useUser } from '@/lib/auth/store';
 import { getDb } from '@/lib/db/client';
-import { createAccount, deleteAccount, getAccount, updateAccount } from '@/lib/db/repositories/accounts';
+import { createAccount, deleteAccount, getAccount, listAccountsWithBalance, updateAccount } from '@/lib/db/repositories/accounts';
+import { listRecurring } from '@/lib/db/repositories/recurring';
 import { goBack } from '@/lib/nav';
 import { parseTaka, poishaToInput, ZERO } from '@/utils/money';
 import { page } from '@/components/layout';
@@ -21,6 +23,7 @@ export default function AccountEditScreen() {
   const user = useUser();
   const { t } = useT();
   const theme = useTheme();
+  const f = useFormat();
   const displayName = useDisplayName();
   const isNew = id === 'new';
   const [existing] = useState(() => (isNew ? undefined : getAccount(getDb(), id)));
@@ -69,6 +72,20 @@ export default function AccountEditScreen() {
     } catch (e) {
       setError(translateError(e));
     }
+  };
+
+  /** Says what deleting costs: the money still in it, an unsettled loan, repeats that stop. */
+  const deleteMessage = () => {
+    const kind = existing?.loan ? 'loans' : existing?.savings ? 'savings' : 'regular';
+    const balance = listAccountsWithBalance(getDb(), kind).find((a) => a.id === id)?.balance ?? ZERO;
+    const repeats = listRecurring(getDb()).some((r) => r.template.accountId === id || r.template.toAccountId === id);
+    return [
+      balance !== 0 && (loan ? t('account.deleteLoan', { status: f.loan(balance) }) : t('account.deleteBalance', { amount: f.money(balance) })),
+      repeats && t('account.deleteRepeats'),
+      t('account.deleteMessage'),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
   };
 
   const remove = () => {
@@ -143,7 +160,7 @@ export default function AccountEditScreen() {
       <ConfirmDialog
         visible={confirmDelete}
         title={t('account.deleteTitle')}
-        message={t('account.deleteMessage')}
+        message={confirmDelete ? deleteMessage() : ''}
         confirmLabel={t('common.delete')}
         onConfirm={remove}
         onDismiss={() => setConfirmDelete(false)}
