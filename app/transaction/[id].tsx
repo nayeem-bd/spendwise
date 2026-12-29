@@ -1,12 +1,12 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Button, Dialog, IconButton, Portal, Surface, Text, TextInput, useTheme } from 'react-native-paper';
+import { Dialog, Portal, Surface, Text, TextInput, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AmountKeypad } from '@/components/AmountKeypad';
 import { CategoryGrid } from '@/components/CategoryGrid';
-import { Chip, SegmentedButtons } from '@/components/Controls';
+import { Button, Chip, ChipRow, IconButton, SegmentedButtons } from '@/components/Controls';
 import { DateField } from '@/components/DateField';
 import { deleteWithUndo } from '@/components/deleteWithUndo';
 import { FormError } from '@/components/FormError';
@@ -109,13 +109,12 @@ function TransactionForm({ params }: { params: Params }) {
   const quickSave = useQuickSaveStore((s) => s.on);
   const { label: accountLabel } = useAccountLabel();
   // Photos on a saved transaction are stored right away, so only new ones can be lost.
-  const [initial] = useState({ amountText, categoryId, occurredOn, note, type, accountId, toAccountId });
+  const fields = { amountText, categoryId, occurredOn, note, type, accountId, toAccountId };
+  const [initial] = useState(fields);
   const dirty =
     pendingPhotos.length > 0 ||
     parts.length > 0 ||
-    (existing
-      ? JSON.stringify(initial) !== JSON.stringify({ amountText, categoryId, occurredOn, note, type, accountId, toAccountId })
-      : amountText !== initial.amountText || note !== initial.note);
+    (existing ? JSON.stringify(initial) !== JSON.stringify(fields) : amountText !== initial.amountText || note !== initial.note);
   const guard = useDiscardGuard(dirty);
 
   // A repeat that starts later has no transaction yet for a receipt to belong to.
@@ -170,18 +169,18 @@ function TransactionForm({ params }: { params: Params }) {
   /** `category`: the one just tapped, for quick save (its state isn't set yet). */
   const save = (category = categoryId) => {
     const amount = evaluateAmount(amountText);
-    const splitting = parts.length > 0 && isNew && repeat === 'never' && type !== 'transfer';
+    const splitting = parts.length > 0 && isNew && repeat === 'never';
     const left = splitting && amount ? splitRemainder(amount, parts) : amount;
+    const splitError = () => {
+      if (!splitting || !amount) return undefined;
+      if (left === null || parts.some((p) => !p.categoryId || p.categoryId === category)) return t('split.incomplete');
+      return left <= 0 ? t('split.tooMuch') : undefined;
+    };
+    const form = startsLater && pendingPhotos.length > 0 ? t('receipt.startsLater') : splitError();
     const found: typeof errors = {
       ...((amount === null || amount <= 0) && { amount: translate('error.Enter an amount above ৳0') }),
       ...(type !== 'transfer' && !category && { category: translate('error.Pick a category') }),
-      ...(startsLater && pendingPhotos.length > 0
-        ? { form: t('receipt.startsLater') }
-        : splitting && amount && (left === null || parts.some((p) => !p.categoryId || p.categoryId === category))
-          ? { form: t('split.incomplete') }
-          : splitting && left !== null && left <= 0 && amount
-            ? { form: t('split.tooMuch') }
-            : {}),
+      ...(form && { form }),
     };
     setErrors(found);
     if (amount === null || Object.keys(found).length > 0) {
@@ -319,13 +318,13 @@ function TransactionForm({ params }: { params: Params }) {
 
       <TextInput label={t('transaction.note')} mode="outlined" value={note} onChangeText={setNote} maxLength={200} placeholder={t('transaction.notePlaceholder')} />
       {noteSuggestions.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.noteChips} accessibilityLabel={t('transaction.quickNotes')}>
+        <ChipRow label={t('transaction.quickNotes')}>
           {noteSuggestions.map((n) => (
             <Chip key={n} compact selected={note.trim() === n} icon="history" onPress={() => setNote(note.trim() === n ? '' : n)}>
               {n}
             </Chip>
           ))}
-        </ScrollView>
+        </ChipRow>
       )}
 
       {(!startsLater || pendingPhotos.length > 0) && (
@@ -408,7 +407,7 @@ function TransactionForm({ params }: { params: Params }) {
             <View style={styles.metaRow}>
               {dateField}
               {type !== 'transfer' && account && (
-                <Button compact icon="wallet-outline" style={styles.accountButton} contentStyle={styles.metaContent} accessibilityHint={t('transaction.account')} onPress={() => setPickAccount(true)}>
+                <Button compact icon="wallet-outline" style={styles.accountButton} accessibilityHint={t('transaction.account')} onPress={() => setPickAccount(true)}>
                   {accountLabel(account)}
                 </Button>
               )}
@@ -503,12 +502,10 @@ const styles = StyleSheet.create({
   entryColumn: { maxWidth: 420 },
   amount: { textAlign: 'center', fontVariant: ['tabular-nums'], marginVertical: 4 },
   result: { textAlign: 'center', fontVariant: ['tabular-nums'], fontWeight: '600' },
-  noteChips: { gap: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexShrink: 1 },
   monthArrow: { width: 36, height: 44, margin: 0 },
   metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  metaContent: { height: 44 },
   accountButton: { flexShrink: 1 },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   amountBox: { flex: 1, minWidth: 0 },

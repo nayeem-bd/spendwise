@@ -14,7 +14,25 @@ export function onTablesChanged(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
+let batch: Set<ChangedTable> | null = null;
+
+/** Runs several writes with one notification at the end, so screens re-read once instead of once per row. */
+export function batchChanges<T>(write: () => T): T {
+  if (batch) return write();
+  const changed = (batch = new Set<ChangedTable>());
+  try {
+    return write();
+  } finally {
+    batch = null;
+    if (changed.size > 0) notifyChanged(...changed);
+  }
+}
+
 export function notifyChanged(...tables: ChangedTable[]) {
+  if (batch) {
+    for (const table of tables) batch.add(table);
+    return;
+  }
   const set = new Set(tables);
   listeners.forEach((l) => l(set));
 }

@@ -3,6 +3,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { ImportRow } from '@/utils/importCsv';
 import { ZERO } from '@/utils/money';
 
+import { batchChanges } from '../changes';
 import { transactions } from '../schema';
 import type { LocalDb } from '../types';
 import { createAccount, listAccounts, isRegular } from './accounts';
@@ -10,7 +11,6 @@ import { createCategory, listCategories } from './categories';
 import { saveTransaction, type TransactionInput } from './transactions';
 
 const key = (s: string) => s.trim().toLowerCase();
-const FALLBACK = { expense: 'Other', income: 'Other' } as const;
 
 /**
  * Saves parsed CSV rows as transactions, matching wallets and categories by
@@ -19,19 +19,21 @@ const FALLBACK = { expense: 'Other', income: 'Other' } as const;
  * after a failure, adds nothing twice.
  */
 export function importRows(db: LocalDb, userId: string, rows: readonly ImportRow[]): { added: number; skipped: number } {
-  return db.transaction((tx) => {
-    const accounts = new Map(listAccounts(tx).filter((a) => a.userId === userId).map((a) => [key(a.name), a.id]));
-    const defaultAccount = listAccounts(tx).find((a) => a.userId === userId && isRegular(a))?.id;
+  const write = (tx: LocalDb) => {
+    const mine = listAccounts(tx).filter((a) => a.userId === userId);
+    const accounts = new Map(mine.map((a) => [key(a.name), a.id]));
+    const defaultAccount = mine.find(isRegular)?.id;
     const categories = new Map(listCategories(tx, undefined, userId).map((c) => [`${c.type}:${key(c.name)}`, c.id]));
     const accountId = (name: string) => {
       if (!name.trim() && defaultAccount) return defaultAccount;
-      const k = key(name || 'Cash');
-      const id = accounts.get(k) ?? createAccount(tx, userId, { name: (name || 'Cash').trim().slice(0, 40), initialBalance: ZERO, icon: 'wallet', color: '#1E88E5' }).id;
+      const label = name.trim().slice(0, 40) || 'Cash';
+      const k = key(label);
+      const id = accounts.get(k) ?? createAccount(tx, userId, { name: label, initialBalance: ZERO, icon: 'wallet', color: '#1E88E5' }).id;
       accounts.set(k, id);
       return id;
     };
     const categoryId = (type: 'expense' | 'income', name: string) => {
-      const label = name.trim().slice(0, 40) || FALLBACK[type];
+      const label = name.trim().slice(0, 40) || 'Other';
       const k = `${type}:${key(label)}`;
       const id = categories.get(k) ?? createCategory(tx, userId, { type, name: label, icon: 'dots-horizontal', color: '#757575' }).id;
       categories.set(k, id);
@@ -65,7 +67,8 @@ export function importRows(db: LocalDb, userId: string, rows: readonly ImportRow
       }
     }
     return { added, skipped: rows.length - added };
-  });
+  };
+  return batchChanges(() => db.transaction(write));
 }
 
 /** Batches of about `size` rows for importRows. A day is never split: its duplicate check looks at whole days. */

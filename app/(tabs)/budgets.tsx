@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 
+import { Button } from '@/components/Controls';
 import { AddRow } from '@/components/AddRow';
 import { PullToRefresh } from '@/components/PullToRefresh';
 import { BudgetHero, BudgetRow } from '@/components/BudgetRow';
@@ -35,7 +36,7 @@ export default function BudgetsScreen() {
       ) : (
         <View style={styles.empty}>
           <Text>{t('budget.wholeMonthHint')}</Text>
-          <Button mode="outlined" icon="plus" contentStyle={styles.setButton} onPress={() => edit(month, 'total')}>
+          <Button mode="outlined" icon="plus" onPress={() => edit(month, 'total')}>
             {t('budget.setMonthly')}
           </Button>
         </View>
@@ -81,7 +82,6 @@ export default function BudgetsScreen() {
 }
 
 const styles = StyleSheet.create({
-  setButton: { height: 44 },
   content: { paddingBottom: 32 },
   flush: { marginHorizontal: 0 },
   empty: { padding: 16, gap: 12, alignItems: 'flex-start' },

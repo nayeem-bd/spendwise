@@ -2,10 +2,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { HelperText, Text, TextInput, useTheme } from 'react-native-paper';
 
 import { translateError, useT } from '@/i18n/i18n';
 
+import { Button } from './Controls';
 import { FormError } from './FormError';
 import { PasswordInput } from './PasswordInput';
 
@@ -95,7 +96,7 @@ export function AuthForm({ title, hint, submitLabel, password: kind, onSubmit, l
               {info}
             </HelperText>
           )}
-          <Button mode="contained" onPress={submit} loading={busy} disabled={busy} contentStyle={styles.submit}>
+          <Button mode="contained" onPress={submit} loading={busy} disabled={busy}>
             {submitLabel}
           </Button>
           {links.map(({ text, linkLabel, href }) => (
@@ -120,7 +121,6 @@ const styles = StyleSheet.create({
   logo: { width: 72, height: 72, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   brandName: { fontWeight: '600' },
   tagline: { textAlign: 'center' },
-  submit: { height: 44 },
   footer: { textAlign: 'center', marginTop: 8 },
   link: { fontWeight: '600', textDecorationLine: 'underline' },
 });

@@ -1,3 +1,5 @@
+import { unsafeText } from './csv';
+import { toLatinDigits } from './digits';
 import { parseTaka, type Poisha } from './money';
 
 export type ImportRow = {
@@ -15,8 +17,8 @@ export type ParsedImport = {
   rows: ImportRow[];
   /** Lines (1 = the header) that couldn't be read. */
   badLines: number[];
-  /** Set when dates like 03/04/2026 could be read either way: the order that was used. */
-  ambiguousDates: DateOrder | null;
+  /** Dates like 03/04/2026 could be read either way, so the preferred order was used. */
+  ambiguousDates: boolean;
 };
 
 /** Splits CSV text into fields: quotes, doubled quotes, line breaks inside quotes, and `,` `;` or tab as the separator. */
@@ -65,12 +67,9 @@ const COLUMNS = {
 } as const;
 type Column = keyof typeof COLUMNS;
 
-const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
-const latinDigits = (s: string) => s.replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)));
-
 /** "-1,250.50", "(300)", "৳ 45" → signed poisha. */
 function parseAmount(value: string): number | null {
-  const s = latinDigits(value).replace(/BDT|Tk\.?|৳|\s/gi, '');
+  const s = toLatinDigits(value).replace(/BDT|Tk\.?|৳|\s/gi, '');
   const negative = /^[-−(]/.test(s);
   const amount = parseTaka(s.replace(/^[-−+(]|\)$/g, ''));
   return amount === null ? null : negative ? -amount : amount;
@@ -79,7 +78,7 @@ function parseAmount(value: string): number | null {
 const pad = (s: string) => s.padStart(2, '0');
 
 function parseDate(value: string, order: DateOrder): string | null {
-  const s = latinDigits(value.trim());
+  const s = toLatinDigits(value.trim());
   const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(s);
   const short = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/.exec(s);
   const [y, m, d] = iso ? [iso[1]!, iso[2]!, iso[3]!] : short ? (order === 'dmy' ? [short[3]!, short[2]!, short[1]!] : [short[3]!, short[1]!, short[2]!]) : [];
@@ -110,7 +109,7 @@ export function parseImport(text: string, preferred: DateOrder = 'dmy'): ParsedI
 
   const get = (line: string[], c: Column) => (at[c] >= 0 ? (line[at[c]] ?? '').trim() : '');
   // One day above 12 anywhere in the file settles the order for all of it.
-  const parts = lines.map((l) => /^(\d{1,2})[-/.](\d{1,2})[-/.]\d{4}/.exec(latinDigits(get(l, 'date')))).filter((m) => m !== null);
+  const parts = lines.map((l) => /^(\d{1,2})[-/.](\d{1,2})[-/.]\d{4}/.exec(toLatinDigits(get(l, 'date')))).filter((m) => m !== null);
   const surely: DateOrder | null = parts.some((m) => Number(m[1]) > 12) ? 'dmy' : parts.some((m) => Number(m[2]) > 12) ? 'mdy' : null;
   const order = surely ?? preferred;
 
@@ -133,9 +132,8 @@ export function parseImport(text: string, preferred: DateOrder = 'dmy'): ParsedI
       badLines.push(i + 2);
       return;
     }
-    // Our export puts an apostrophe before text a spreadsheet would run as a formula.
-    const text = (c: Column) => get(line, c).replace(/^'(?=[=+\-@])/, '');
+    const text = (c: Column) => unsafeText(get(line, c));
     rows.push({ date, type, amount: Math.abs(signed) as Poisha, category: text('category'), account: text('account'), toAccount: text('toAccount'), note: text('note') });
   });
-  return { rows, badLines, ambiguousDates: parts.length > 0 && !surely ? order : null };
+  return { rows, badLines, ambiguousDates: parts.length > 0 && !surely };
 }

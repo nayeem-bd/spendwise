@@ -1,8 +1,9 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { SectionList, StyleSheet, View } from 'react-native';
-import { Button, IconButton, ProgressBar, Text, useTheme } from 'react-native-paper';
+import { ProgressBar, Text, useTheme } from 'react-native-paper';
 
+import { Button, IconButton } from '@/components/Controls';
 import { EmptyState } from '@/components/EmptyState';
 import { IconBadge } from '@/components/IconBadge';
 import { page } from '@/components/layout';
@@ -13,13 +14,13 @@ import { useT } from '@/i18n/i18n';
 import { useDisplayName } from '@/i18n/names';
 import { useFormat } from '@/i18n/useFormat';
 import { useUser } from '@/lib/auth/store';
-import { listAccountsWithBalance, type AccountWithBalance } from '@/lib/db/repositories/accounts';
+import { goalRatio, listAccountsWithBalance, type AccountWithBalance } from '@/lib/db/repositories/accounts';
 import { groupByDay, listTransactions } from '@/lib/db/repositories/transactions';
 import { useLocalQuery } from '@/lib/db/useLocalQuery';
 import { daysBetween, todayISO } from '@/utils/date';
 import type { Poisha } from '@/utils/money';
 
-const PAGE = 200;
+const FIRST_PAGE = 200;
 
 /** One wallet, savings account or loan: its balance, what you can do with it, and its history. */
 export default function AccountScreen() {
@@ -29,13 +30,14 @@ export default function AccountScreen() {
   const name = useDisplayName();
   const user = useUser();
   const theme = useTheme();
-  const [limit, setLimit] = useState(PAGE);
+  const [limit, setLimit] = useState(FIRST_PAGE);
   const account = useLocalQuery(
-    (db) => (['regular', 'savings', 'loans'] as const).flatMap((kind) => listAccountsWithBalance(db, kind)).find((a) => a.id === id),
+    (db) => listAccountsWithBalance(db).find((a) => a.id === id),
     ['accounts', 'transactions'],
     [id],
   );
   const items = useLocalQuery((db) => listTransactions(db, { accountId: id, limit }), ['transactions', 'categories', 'accounts'], [id, limit]);
+  const sections = useMemo(() => groupByDay(items), [items]);
   if (!account) return <Text style={styles.missing}>{t('account.missing')}</Text>;
 
   const mine = account.userId === user.id;
@@ -77,12 +79,12 @@ export default function AccountScreen() {
         }}
       />
       <SectionList
-        sections={groupByDay(items)}
+        sections={sections}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={header}
         ListEmptyComponent={<EmptyState icon="history" text={t('account.noHistory')} />}
-        // Older rows load as you reach the end, so a long history is never cut off.
-        onEndReached={() => items.length === limit && setLimit(limit + PAGE)}
+        // Older rows load as you reach the end. Doubling, because each load re-reads from the top.
+        onEndReached={() => items.length === limit && setLimit(limit * 2)}
         onEndReachedThreshold={1}
         stickySectionHeadersEnabled={false}
         renderSectionHeader={({ section }) => (
@@ -107,13 +109,13 @@ function Goal({ account }: { account: AccountWithBalance }) {
   const f = useFormat();
   const { targetAmount, targetDate, balance } = account;
   if (!targetAmount) return null;
-  const ratio = Math.max(0, Math.min(1, balance / targetAmount));
+  const ratio = goalRatio(account)!;
   const left = targetAmount - balance;
   const months = targetDate ? Math.max(1, Math.ceil(daysBetween(todayISO(), targetDate) / 30)) : null;
   return (
     <View style={styles.goal}>
       <View style={styles.barBox}>
-        <ProgressBar progress={ratio} style={styles.bar} accessibilityLabel={t('goal.title')} />
+        <ProgressBar progress={Math.min(1, ratio)} style={styles.bar} accessibilityLabel={t('goal.title')} />
       </View>
       <Text variant="bodyMedium" style={styles.center}>
         {t('goal.progress', { percent: Math.round(ratio * 100), amount: f.money(targetAmount) })}
@@ -135,7 +137,7 @@ function Goal({ account }: { account: AccountWithBalance }) {
 function Actions({ account: a }: { account: AccountWithBalance }) {
   const { t } = useT();
   const add = (icon: string, label: string, params: Record<string, string>) => (
-    <Button mode="contained-tonal" icon={icon} contentStyle={styles.action} onPress={() => router.push({ pathname: '/transaction/[id]', params: { id: 'new', ...params } })}>
+    <Button mode="contained-tonal" icon={icon} onPress={() => router.push({ pathname: '/transaction/[id]', params: { id: 'new', ...params } })}>
       {label}
     </Button>
   );
@@ -177,7 +179,7 @@ function Actions({ account: a }: { account: AccountWithBalance }) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   missing: { padding: 24, textAlign: 'center' },
-  edit: { width: 44, height: 44, margin: 4 },
+  edit: { margin: 4 },
   head: { alignItems: 'center', gap: 8, padding: 16 },
   balance: { fontWeight: '600', fontVariant: ['tabular-nums'], textAlign: 'center' },
   goal: { width: '100%', maxWidth: 360, gap: 8, alignItems: 'center' },
@@ -185,7 +187,6 @@ const styles = StyleSheet.create({
   bar: { height: 8, borderRadius: 4 },
   center: { textAlign: 'center' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
-  action: { height: 44 },
   sharing: { paddingHorizontal: 28, paddingTop: 8 },
   historyTitle: { paddingHorizontal: 28, paddingTop: 16 },
   day: { paddingHorizontal: 28, paddingTop: 12, paddingBottom: 8 },

@@ -1,9 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, Tabs } from 'expo-router';
 import { type ColorValue, View } from 'react-native';
-import { IconButton, useTheme } from 'react-native-paper';
+import { useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { IconButton } from '@/components/Controls';
 import type { IconName } from '@/components/IconBadge';
 import { useT } from '@/i18n/i18n';
 import { SyncBadge } from '@/components/SyncBadge';
@@ -77,7 +78,7 @@ export default function TabsLayout() {
 }
 
 // 44 px touch target (hitSlop is ignored on web).
-const HEADER_BUTTON = { width: 44, height: 44, margin: 4 };
+const HEADER_BUTTON = { margin: 4 };
 
 function SearchButton() {
   const { t } = useT();

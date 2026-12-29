@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
-import { Button, Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
 
+import { Button } from '@/components/Controls';
 import { PullToRefresh } from '@/components/PullToRefresh';
 import { AddButtons } from '@/components/AddButtons';
 import { DonutChart } from '@/components/DonutChart';
@@ -24,7 +25,8 @@ import { listTransactions } from '@/lib/db/repositories/transactions';
 import { useT } from '@/i18n/i18n';
 import { useDisplayName } from '@/i18n/names';
 import { useFormat } from '@/i18n/useFormat';
-import { syncState } from '@/lib/db/schema';
+import { sharingSummary } from '@/lib/db/repositories/sharing';
+import { openTransactions } from '@/lib/nav';
 import { useSyncStore } from '@/lib/sync/store';
 import { useLocalQuery } from '@/lib/db/useLocalQuery';
 import { useMonthStore } from '@/store/month';
@@ -46,9 +48,7 @@ export default function HomeScreen() {
   const totals = useLocalQuery((db) => monthTotals(db, month), ['transactions'], [month]);
   const compared = useLocalQuery((db) => categoryComparison(db, month), ['transactions', 'categories'], [month]);
   const byCategory = compared.filter((c) => c.total > 0);
-  const downloading = useSyncStore((s) => s.status === 'syncing' && s.lastSyncedAt === null);
-  const nothingPulled = useLocalQuery((db) => db.select().from(syncState).limit(1).all().length === 0, ['transactions', 'accounts']);
-  const firstSync = downloading && nothingPulled;
+  const firstSync = useSyncStore((s) => s.firstSync);
   const recent = useLocalQuery((db) => listTransactions(db, { month, limit: 5, scope: 'main' }), ['transactions', 'categories', 'accounts'], [month]);
   const { refreshing, onRefresh } = useSyncRefresh();
   // Fill small phones without overflowing; cap on tablets and desktop.
@@ -106,7 +106,7 @@ export default function HomeScreen() {
     <Section
       title={t('home.recent')}
       action={
-        <Button compact contentStyle={styles.sectionAction} onPress={() => router.navigate('/transactions')}>
+        <Button compact onPress={() => router.navigate('/transactions')}>
           {t('home.seeAll')}
         </Button>
       }
@@ -163,11 +163,12 @@ export default function HomeScreen() {
 function Wallets({ style }: { style?: ViewStyle }) {
   const { t } = useT();
   const wallets = useLocalQuery((db) => listAccountsWithBalance(db, 'regular'), ['accounts', 'transactions']);
+  const shared = useLocalQuery(sharingSummary, ['account_members']);
   return (
     <Section
       title={t('home.wallets')}
       action={
-        <Button compact contentStyle={styles.sectionAction} onPress={() => router.push('/accounts')}>
+        <Button compact onPress={() => router.push('/accounts')}>
           {t('home.allAccounts')}
         </Button>
       }
@@ -175,7 +176,7 @@ function Wallets({ style }: { style?: ViewStyle }) {
       style={style}
     >
       {wallets.map((a) => (
-        <AccountRow key={a.id} account={a} />
+        <AccountRow key={a.id} account={a} shared={shared} />
       ))}
     </Section>
   );
@@ -261,7 +262,7 @@ function CategoryShare({ item, total, month }: { item: CategoryChange; total: nu
     <TouchableRipple
       disabled={!item.categoryId}
       accessibilityRole={item.categoryId ? 'button' : undefined}
-      onPress={() => router.push({ pathname: '/search', params: { categoryId: item.categoryId!, from: start, to: end, scope: 'main', type: 'expense' } })}
+      onPress={() => openTransactions({ type: 'expense', categoryId: item.categoryId!, from: start, to: end })}
     >
       <View style={styles.share}>
         <IconBadge icon={item.icon} color={color} size={36} />
@@ -305,7 +306,6 @@ const styles = StyleSheet.create({
   owed: { marginHorizontal: 16, marginTop: 8, marginBottom: 8, borderRadius: 16 },
   owedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
   chart: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, marginVertical: 8, paddingHorizontal: 16 },
-  sectionAction: { height: 44 },
   legend: { flexShrink: 1, gap: 8 },
   centerAmount: { maxWidth: '70%' },
   number: { fontVariant: ['tabular-nums'] },

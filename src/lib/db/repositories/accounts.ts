@@ -1,6 +1,6 @@
-import { and, asc, count, eq, getTableColumns, isNull, lte, not, sql, type AnyColumn, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, isNull, not, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 
-import { addPoisha, type Poisha } from '@/utils/money';
+import type { Poisha } from '@/utils/money';
 
 import { newId } from '../id';
 import { accounts, transactions, type Account } from '../schema';
@@ -12,9 +12,6 @@ export type AccountInput = { name: string; initialBalance: Poisha; icon: string;
 export type AccountWithBalance = Account & { balance: Poisha };
 
 const notDeleted = isNull(accounts.deletedAt);
-
-const touches = (flag: SQL) =>
-  sql`exists (select 1 from ${accounts} where ${flag} and ${accounts.id} in (${transactions.accountId}, ${transactions.toAccountId}))`;
 
 /** Savings and loan accounts: kept out of income/expense totals, budgets and the main lists. */
 const hiddenFlag = sql`(${accounts.savings} = 1 or ${accounts.loan} = 1)`;
@@ -29,15 +26,12 @@ export const isHiddenAccount = (accountId: SQL | AnyColumn) =>
  * FDR, emergency fund…) or a loan. Those rows stay out of income/expense totals and the
  * main lists. `not exists` keeps rows whose account_id is null in the main view.
  */
-export const touchesHidden = touches(hiddenFlag);
-export const touchesSavings = touches(sql`${accounts.savings} = 1`);
-/** A person you lend to or borrow from, or a loan from your savings. */
-export const touchesLoan = touches(sql`${accounts.loan} = 1`);
-
+export const touchesHidden = sql`exists (select 1 from ${accounts} where ${hiddenFlag} and ${accounts.id} in (${transactions.accountId}, ${transactions.toAccountId}))`;
+/** Every account is exactly one of these: a loan from your own savings counts as a loan. */
 export type AccountKind = 'regular' | 'savings' | 'loans';
 
 const ofKind = (kind: AccountKind) =>
-  ({ regular: not(hiddenFlag), savings: eq(accounts.savings, true), loans: eq(accounts.loan, true) })[kind];
+  ({ regular: not(hiddenFlag), savings: and(eq(accounts.savings, true), eq(accounts.loan, false)), loans: eq(accounts.loan, true) })[kind];
 
 export function listAccounts(db: LocalDb): Account[] {
   return db
@@ -48,41 +42,26 @@ export function listAccounts(db: LocalDb): Account[] {
     .all();
 }
 
-/**
- * Balances are computed from transactions, never stored. `kind` picks regular, savings or loan accounts.
- * `asOf` ('YYYY-MM-DD') gives the balance at the end of that day.
- */
-export function listAccountsWithBalance(db: LocalDb, kind: AccountKind, asOf?: string): AccountWithBalance[] {
-  const movement = sql<number>`coalesce(sum(case
-      when ${transactions.accountId} = ${accounts.id} and ${transactions.type} = 'income' then ${transactions.amount}
-      when ${transactions.accountId} = ${accounts.id} then -${transactions.amount}
-      when ${transactions.toAccountId} = ${accounts.id} and ${transactions.type} = 'transfer' then ${transactions.amount}
-      else 0 end), 0)`;
+/** Balances are computed from transactions, never stored. All accounts, or only one kind. */
+export function listAccountsWithBalance(db: LocalDb, kind?: AccountKind): AccountWithBalance[] {
+  // One pass over the transactions: joining them to each account scans them all once per account.
+  const moved = sql`(
+    select id, sum(amount) as total from (
+      select account_id as id, case when type = 'income' then amount else -amount end as amount from ${transactions} where deleted_at is null
+      union all
+      select to_account_id, amount from ${transactions} where deleted_at is null and type = 'transfer'
+    ) group by id) as moved`;
   return db
-    .select({ ...getTableColumns(accounts), balance: sql<Poisha>`${accounts.initialBalance} + ${movement}`.mapWith(Number) })
+    .select({ ...getTableColumns(accounts), balance: sql<Poisha>`${accounts.initialBalance} + coalesce(moved.total, 0)`.mapWith(Number) })
     .from(accounts)
-    .leftJoin(
-      transactions,
-      and(
-        isNull(transactions.deletedAt),
-        asOf ? lte(transactions.occurredOn, asOf) : undefined,
-        sql`(${transactions.accountId} = ${accounts.id} or ${transactions.toAccountId} = ${accounts.id})`,
-      ),
-    )
-    .where(and(notDeleted, eq(accounts.archived, false), ofKind(kind)))
-    .groupBy(accounts.id)
+    .leftJoin(moved, sql`moved.id = ${accounts.id}`)
+    .where(and(notDeleted, eq(accounts.archived, false), kind && ofKind(kind)))
     .orderBy(asc(accounts.createdAt), asc(accounts.name))
     .all() as AccountWithBalance[];
 }
 
-/** Your money across everything: wallets + savings + what people owe you − what you owe. A loan from your own savings moves money inside it, so it counts too. */
-export const netWorth = (db: LocalDb, userId: string): Poisha =>
-  addPoisha(
-    ...(['regular', 'savings', 'loans'] as const)
-      .flatMap((kind) => listAccountsWithBalance(db, kind).filter((a) => kind !== 'savings' || !a.loan)) // savings loans are in both lists
-      .filter((a) => a.userId === userId)
-      .map((a) => a.balance),
-  );
+/** How far a savings goal is (1 = reached, can be more); null without one. */
+export const goalRatio = (a: AccountWithBalance): number | null => (a.targetAmount ? Math.max(0, a.balance / a.targetAmount) : null);
 
 /** The loans you still have to pay back. One shared with you is its owner's to settle. */
 export const owedLoans = (loans: AccountWithBalance[], userId: string) => loans.filter((a) => a.userId === userId && a.balance < 0);

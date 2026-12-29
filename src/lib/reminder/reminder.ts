@@ -64,6 +64,13 @@ async function cancelAll(): Promise<void> {
   );
 }
 
+const schedule = (identifier: string, body: string, date: Date) =>
+  Notifications.scheduleNotificationAsync({
+    identifier,
+    content: { title: 'SpendWise', body },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL },
+  });
+
 /** One notification the evening before each day something is due. Names only: amounts don't belong on a lock screen. */
 async function scheduleBills(now: Date, minutes: number): Promise<void> {
   const byDay = new Map<string, string[]>();
@@ -71,15 +78,12 @@ async function scheduleBills(now: Date, minutes: number): Promise<void> {
     const name = rule.template.note ?? rule.categoryName ?? translate('type.transfer');
     byDay.set(date, [...(byDay.get(date) ?? []), name]);
   }
-  for (const [date, names] of [...byDay].slice(0, MAX_BILLS)) {
-    const at = atLocalTime(addDays(date, -1), minutes);
-    if (at <= now) continue;
-    await Notifications.scheduleNotificationAsync({
-      identifier: `${BILL_PREFIX}${date}`,
-      content: { title: 'SpendWise', body: translate('reminder.bill', { names: names.join(', ') }) },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
-    });
-  }
+  await Promise.all(
+    [...byDay].slice(0, MAX_BILLS).map(async ([date, names]) => {
+      const at = atLocalTime(addDays(date, -1), minutes);
+      if (at > now) await schedule(`${BILL_PREFIX}${date}`, translate('reminder.bill', { names: names.join(', ') }), at);
+    }),
+  );
 }
 
 let refreshing: Promise<void> | null = null;
@@ -94,13 +98,7 @@ export function refreshReminders(): Promise<void> {
       const now = new Date();
       if (bills) await scheduleBills(now, minutes);
       const days = !enabled ? [] : reminderDays(todayISO(now), now.getHours() * 60 + now.getMinutes(), loggedToday(), minutes);
-      for (const day of days) {
-        await Notifications.scheduleNotificationAsync({
-          identifier: `${ID_PREFIX}${day}`,
-          content: { title: 'SpendWise', body: translate('reminder.body') },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: atLocalTime(day, minutes), channelId: CHANNEL },
-        });
-      }
+      await Promise.all(days.map((day) => schedule(`${ID_PREFIX}${day}`, translate('reminder.body'), atLocalTime(day, minutes))));
     } catch (e) {
       console.warn('Scheduling reminders failed', e);
     } finally {

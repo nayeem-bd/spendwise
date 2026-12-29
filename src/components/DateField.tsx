@@ -1,21 +1,27 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, Dialog, IconButton, Portal, Text, useTheme } from 'react-native-paper';
+import { Dialog, Portal, Text, useTheme } from 'react-native-paper';
 
 import { useT } from '@/i18n/i18n';
 import { useFormat } from '@/i18n/useFormat';
 import { addDays, addMonths, daysInCalendarMonth, formatDay, todayISO, weekdayNames } from '@/utils/date';
 
-/** Picks a day from a month grid. Weeks start on Sunday, like the calendar in Reports. */
+import { Button, IconButton } from './Controls';
+
+/** Picks a day from a month grid, then closes itself. Weeks start on Sunday, like the calendar in Reports. */
 export function DatePickerDialog({ visible, value, onChange, onDismiss }: { visible: boolean; value: string; onChange: (iso: string) => void; onDismiss: () => void }) {
   const { t } = useT();
+  const pick = (iso: string) => {
+    onDismiss();
+    onChange(iso);
+  };
   return (
     <Portal>
       <Dialog visible={visible} onDismiss={onDismiss} style={styles.dialog}>
         {/* Mounted per opening, so it starts on the picked day's month. */}
-        {visible && <Calendar value={value} onChange={onChange} />}
+        {visible && <Calendar value={value} onChange={pick} />}
         <Dialog.Actions>
-          <Button onPress={() => onChange(todayISO())}>{t('home.today')}</Button>
+          <Button onPress={() => pick(todayISO())}>{t('home.today')}</Button>
           <Button onPress={onDismiss}>{t('common.cancel')}</Button>
         </Dialog.Actions>
       </Dialog>
@@ -32,7 +38,7 @@ function Calendar({ value, onChange }: { value: string; onChange: (iso: string) 
   const leading = new Date(`${month}-01T00:00:00Z`).getUTCDay();
   const days = Array.from({ length: daysInCalendarMonth(month) }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
   const arrow = (icon: string, label: string, by: number) => (
-    <IconButton icon={icon} style={styles.arrow} accessibilityLabel={label} onPress={() => setMonth(addMonths(month, by))} />
+    <IconButton icon={icon} accessibilityLabel={label} onPress={() => setMonth(addMonths(month, by))} />
   );
   return (
     <Dialog.Content style={styles.content}>
@@ -87,20 +93,12 @@ export function DateField({ value, onChange }: { value: string; onChange: (iso: 
   const [open, setOpen] = useState(false);
   return (
     <View style={styles.field}>
-      <IconButton style={styles.arrow} icon="chevron-left" accessibilityLabel={t('transaction.previousDay')} onPress={() => onChange(addDays(value, -1))} />
-      <Button compact icon="calendar" style={styles.date} contentStyle={styles.dateContent} accessibilityHint={t('date.pick')} onPress={() => setOpen(true)}>
+      <IconButton icon="chevron-left" accessibilityLabel={t('transaction.previousDay')} onPress={() => onChange(addDays(value, -1))} />
+      <Button compact icon="calendar" style={styles.date} accessibilityHint={t('date.pick')} onPress={() => setOpen(true)}>
         {f.day(value)}
       </Button>
-      <IconButton style={styles.arrow} icon="chevron-right" accessibilityLabel={t('transaction.nextDay')} onPress={() => onChange(addDays(value, 1))} />
-      <DatePickerDialog
-        visible={open}
-        value={value}
-        onDismiss={() => setOpen(false)}
-        onChange={(iso) => {
-          setOpen(false);
-          onChange(iso);
-        }}
-      />
+      <IconButton icon="chevron-right" accessibilityLabel={t('transaction.nextDay')} onPress={() => onChange(addDays(value, 1))} />
+      <DatePickerDialog visible={open} value={value} onDismiss={() => setOpen(false)} onChange={onChange} />
     </View>
   );
 }
@@ -110,12 +108,10 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 12, paddingBottom: 0 },
   head: { flexDirection: 'row', alignItems: 'center' },
   title: { flex: 1, textAlign: 'center' },
-  arrow: { width: 44, height: 44, margin: 0 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%` },
   weekday: { textAlign: 'center', paddingVertical: 4 },
   day: { height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   field: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   date: { flexShrink: 1 },
-  dateContent: { height: 44 },
 });

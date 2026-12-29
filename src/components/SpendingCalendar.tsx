@@ -1,11 +1,11 @@
-import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 
 import { useT } from '@/i18n/i18n';
 import { useFormat } from '@/i18n/useFormat';
+import { openTransactions } from '@/lib/nav';
 import { moneyColors } from '@/theme';
-import { addDays, daysBetween, monthRange, todayISO, weekdayNames } from '@/utils/date';
+import { addDays, monthRange, todayISO, weekdayNames } from '@/utils/date';
 import type { Poisha } from '@/utils/money';
 
 /**
@@ -19,7 +19,7 @@ export function SpendingCalendar({ month, days }: { month: string; days: Poisha[
   const colors = moneyColors(theme.dark);
   const today = todayISO();
   const { start } = monthRange(month);
-  const leading = (((daysBetween('2023-01-01', start) % 7) + 7) % 7); // 2023-01-01 was a Sunday
+  const leading = new Date(`${start}T00:00:00Z`).getUTCDay();
   const max = Math.max(1, ...days);
   const cells = [...Array<null>(leading).fill(null), ...days.map((v, i) => ({ iso: addDays(start, i), value: v }))];
 
@@ -38,7 +38,7 @@ export function SpendingCalendar({ month, days }: { month: string; days: Poisha[
           const { iso } = c;
           const label = t('reports.dayA11y', { day: f.day(iso), amount: f.money(c.value) });
           return (
-            <Pressable key={iso} style={styles.cell} disabled={c.value === 0} accessible accessibilityRole={c.value > 0 ? 'button' : undefined} accessibilityLabel={label} onPress={() => router.push({ pathname: '/search', params: { from: iso, to: iso, scope: 'main', type: 'expense' } })}>
+            <Pressable key={iso} style={styles.cell} disabled={c.value === 0} accessible accessibilityRole={c.value > 0 ? 'button' : undefined} accessibilityLabel={label} onPress={() => openTransactions({ type: 'expense', from: iso, to: iso })}>
               <View style={[styles.day, iso === today && { borderColor: theme.colors.primary, borderWidth: 2 }]}>
                 {c.value > 0 && (
                   // sqrt so a few big days don't wash out the rest. Lower cap in dark mode keeps light text at 4.5:1.

@@ -10,7 +10,7 @@ import { moneyColors } from '@/theme';
  * Income, expense and what is left of them for a month (not a wallet balance). `dense` for the top of lists;
  * `onCard` when they sit inside a Section card rather than on the background.
  */
-export function MonthTotals({ totals, dense = false, onCard = false, balanceLabel }: { totals: Totals; dense?: boolean; onCard?: boolean; balanceLabel?: string }) {
+export function MonthTotals({ totals, dense = false, onCard = false, balanceLabel }: { totals: Omit<Totals, 'saved'>; dense?: boolean; onCard?: boolean; balanceLabel?: string }) {
   const theme = useTheme();
   const { t } = useT();
   const f = useFormat();

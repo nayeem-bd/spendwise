@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, IconButton, Text, useTheme } from 'react-native-paper';
+import { Text, useTheme } from 'react-native-paper';
 
 import { translateError, useT } from '@/i18n/i18n';
 import { useAttachmentData } from '@/lib/attachments/useAttachmentData';
 import { pickReceipt } from '@/lib/attachments/pickReceipt';
 import { showNotice } from '@/store/notice';
 
+import { Button, IconButton } from './Controls';
 import { ConfirmDialog } from './ConfirmDialog';
 
 const uri = (base64: string) => `data:image/jpeg;base64,${base64}`;
@@ -53,11 +54,11 @@ export function ReceiptStrip({ savedIds, pending, onAdd, onDeleteSaved, onDelete
         {!readOnly && (
         <View style={styles.actions}>
           {Platform.OS !== 'web' && (
-            <Button icon="camera" mode="outlined" compact contentStyle={styles.button} disabled={busy} onPress={() => void add('camera')}>
+            <Button icon="camera" mode="outlined" compact disabled={busy} onPress={() => void add('camera')}>
               {t('receipt.camera')}
             </Button>
           )}
-          <Button icon="image" mode="outlined" compact contentStyle={styles.button} disabled={busy} loading={busy} onPress={() => void add('library')}>
+          <Button icon="image" mode="outlined" compact disabled={busy} loading={busy} onPress={() => void add('library')}>
             {t('receipt.library')}
           </Button>
         </View>
@@ -113,7 +114,6 @@ function Thumb({ base64, onPress }: { base64: string; onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  button: { height: 44 },
   container: { gap: 8 },
   row: { gap: 8, alignItems: 'center' },
   actions: { gap: 8 },

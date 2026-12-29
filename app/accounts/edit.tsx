@@ -1,8 +1,9 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, IconButton, Text, TextInput, useTheme } from 'react-native-paper';
+import { Text, TextInput, useTheme } from 'react-native-paper';
 
+import { Button, IconButton } from '@/components/Controls';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DatePickerDialog } from '@/components/DateField';
 import { SwitchRow } from '@/components/SwitchRow';
@@ -73,8 +74,7 @@ export default function AccountEditScreen() {
 
   /** Says what deleting costs: the money still in it, an unsettled loan, repeats that stop. */
   const deleteMessage = () => {
-    const kind = existing?.loan ? 'loans' : existing?.savings ? 'savings' : 'regular';
-    const balance = listAccountsWithBalance(getDb(), kind).find((a) => a.id === id)?.balance ?? ZERO;
+    const balance = listAccountsWithBalance(getDb()).find((a) => a.id === id)?.balance ?? ZERO;
     const repeats = listRecurring(getDb()).some((r) => r.template.accountId === id || r.template.toAccountId === id);
     return [
       balance !== 0 && (loan ? t('account.deleteLoan', { status: f.loan(balance) }) : t('account.deleteBalance', { amount: f.money(balance) })),
@@ -130,17 +130,14 @@ export default function AccountEditScreen() {
                   <Button icon="calendar" onPress={() => setPickDate(true)}>
                     {targetDate ? t('goal.by', { day: f.day(targetDate) }) : t('goal.pickDate')}
                   </Button>
-                  {targetDate && <IconButton icon="close" style={styles.clear} accessibilityLabel={t('goal.clearDate')} onPress={() => setTargetDate(null)} />}
+                  {targetDate && <IconButton icon="close" accessibilityLabel={t('goal.clearDate')} onPress={() => setTargetDate(null)} />}
                 </View>
               )}
               <DatePickerDialog
                 visible={pickDate}
                 value={targetDate ?? addDays(todayISO(), 365)}
                 onDismiss={() => setPickDate(false)}
-                onChange={(iso) => {
-                  setPickDate(false);
-                  setTargetDate(iso);
-                }}
+                onChange={setTargetDate}
               />
             </>
           )}
@@ -188,6 +185,5 @@ const styles = StyleSheet.create({
   preview: { alignItems: 'center', marginVertical: 8, gap: 8 },
   missing: { padding: 24, textAlign: 'center' },
   goalDate: { flexDirection: 'row', alignItems: 'center' },
-  clear: { width: 44, height: 44, margin: 0 },
   switchRow: { paddingHorizontal: 0 },
 });

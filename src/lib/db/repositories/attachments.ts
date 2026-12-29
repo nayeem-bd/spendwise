@@ -6,7 +6,7 @@ import { notifyChanged } from '../changes';
 import { newId } from '../id';
 import { attachmentFiles, attachments, type Attachment } from '../schema';
 import type { LocalDb } from '../types';
-import { softDeleteRow, upsertRow } from '../write';
+import { restoreRow, softDeleteRow, upsertRow } from '../write';
 import { ValidationError } from './validate';
 
 // Receipt photos. The synced `attachments` row is metadata; the JPEG itself
@@ -61,23 +61,22 @@ export function deleteAttachment(db: LocalDb, id: string): void {
   notifyChanged('attachment_files');
 }
 
-type DeletedPhoto = { row: Attachment; file: typeof attachmentFiles.$inferSelect | undefined };
+type DeletedPhoto = { id: string; file: typeof attachmentFiles.$inferSelect | undefined };
 
 /** Soft-deletes every photo of a transaction (when the transaction is deleted). Returns them for undo: a photo not uploaded yet exists nowhere else. */
 export function deleteAttachmentsOf(db: LocalDb, transactionId: string): DeletedPhoto[] {
-  return listAttachments(db, transactionId).map((row) => {
-    const file = db.select().from(attachmentFiles).where(eq(attachmentFiles.attachmentId, row.id)).get();
-    deleteAttachment(db, row.id);
-    return { row, file };
+  return listAttachments(db, transactionId).map(({ id }) => {
+    const file = db.select().from(attachmentFiles).where(eq(attachmentFiles.attachmentId, id)).get();
+    deleteAttachment(db, id);
+    return { id, file };
   });
 }
 
 /** Undoes deleteAttachmentsOf. */
 export function restoreAttachments(db: LocalDb, photos: DeletedPhoto[]): void {
-  for (const { row, file } of photos) {
+  for (const { id, file } of photos) {
     if (file) db.insert(attachmentFiles).values(file).onConflictDoNothing().run();
-    const { createdAt: _c, updatedAt: _u, deletedAt: _d, serverSeq: _s, ...fields } = row;
-    upsertRow(db, attachments, fields);
+    restoreRow(db, attachments, id);
   }
 }
 

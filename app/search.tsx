@@ -1,9 +1,9 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Divider, Searchbar, Text, TextInput, useTheme } from 'react-native-paper';
+import { useEffect, useMemo, useState } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { Divider, Searchbar, Text, TextInput, useTheme } from 'react-native-paper';
 
-import { Chip } from '@/components/Controls';
+import { Button, Chip, ChipRow } from '@/components/Controls';
 import { DatePickerDialog } from '@/components/DateField';
 import { TransactionRow } from '@/components/TransactionRow';
 import { translateError, useT, type StringKey } from '@/i18n/i18n';
@@ -24,6 +24,8 @@ import { parseTaka } from '@/utils/money';
 import { page } from '@/components/layout';
 import { EmptyState } from '@/components/EmptyState';
 import { CardRow } from '@/components/Section';
+
+const FIRST_PAGE = 500;
 
 type Period = 'all' | 'month' | '3months' | 'year' | 'custom';
 
@@ -77,20 +79,23 @@ export default function SearchScreen() {
   const [maxText, setMaxText] = useState('');
 
   const categories = useLocalQuery((db) => listCategories(db), ['categories']);
+  // Each query scans every transaction: wait for a pause in typing.
+  const typed = useDebounced(useMemo(() => ({ text, minText, maxText }), [text, minText, maxText]));
   const filter: TransactionFilter = useMemo(
     () => ({
-      text,
+      text: typed.text,
       types,
       categoryIds,
       ...(period === 'custom' ? custom : periodRange(period)),
       scope: params.scope,
-      minAmount: parseTaka(minText) ?? undefined,
-      maxAmount: parseTaka(maxText) ?? undefined,
+      minAmount: parseTaka(typed.minText) ?? undefined,
+      maxAmount: parseTaka(typed.maxText) ?? undefined,
     }),
-    [text, types, categoryIds, period, custom, params.scope, minText, maxText],
+    [typed, types, categoryIds, period, custom, params.scope],
   );
   const tags = useLocalQuery((db) => listTags(db, user.id).slice(0, 20), ['transactions']);
-  const results = useLocalQuery((db) => searchTransactions(db, filter), ['transactions', 'categories', 'accounts'], [filter]);
+  const [limit, setLimit] = useState(FIRST_PAGE);
+  const results = useLocalQuery((db) => searchTransactions(db, filter, limit), ['transactions', 'categories', 'accounts'], [filter, limit]);
   const totals = useLocalQuery((db) => searchTotals(db, filter), ['transactions', 'categories', 'accounts'], [filter]);
   const [exporting, setExporting] = useState(false);
   const exportResults = async () => {
@@ -109,6 +114,8 @@ export default function SearchScreen() {
       <Stack.Screen options={{ title: t('search.title') }} />
       <FlatList
         data={results}
+        // Doubling, because each load re-reads from the top.
+        onEndReached={() => results.length === limit && setLimit(limit * 2)}
         keyExtractor={(t) => t.id}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[page.list, styles.list]}
@@ -124,11 +131,11 @@ export default function SearchScreen() {
             </ChipRow>
             {period === 'custom' && (
               <View style={styles.range}>
-                <Button mode="outlined" icon="calendar" contentStyle={styles.date} accessibilityLabel={`${t('transaction.from')} ${f.day(custom.from)}`} onPress={() => setPicking('from')}>
+                <Button mode="outlined" icon="calendar" accessibilityLabel={`${t('transaction.from')} ${f.day(custom.from)}`} onPress={() => setPicking('from')}>
                   {f.day(custom.from)}
                 </Button>
                 <Text>–</Text>
-                <Button mode="outlined" icon="calendar" contentStyle={styles.date} accessibilityLabel={`${t('transaction.to')} ${f.day(custom.to)}`} onPress={() => setPicking('to')}>
+                <Button mode="outlined" icon="calendar" accessibilityLabel={`${t('transaction.to')} ${f.day(custom.to)}`} onPress={() => setPicking('to')}>
                   {f.day(custom.to)}
                 </Button>
               </View>
@@ -154,7 +161,6 @@ export default function SearchScreen() {
                 <Chip
                   key={c.id}
                   selected={categoryIds.includes(c.id)}
-                 
                   onPress={() => setCategoryIds(toggle(categoryIds, c.id))}
                 >
                   {name(c.id, c.name)}
@@ -172,7 +178,7 @@ export default function SearchScreen() {
                 {totals.expense > 0 && <Text style={{ color: theme.colors.onSurface }}> · −{f.money(totals.expense)}</Text>}
                 {totals.income > 0 && <Text style={{ color: colors.income }}> · +{f.money(totals.income)}</Text>}
               </Text>
-              <Button icon="download" compact contentStyle={styles.date} onPress={exportResults} loading={exporting} disabled={exporting || results.length === 0}>
+              <Button icon="download" compact onPress={exportResults} loading={exporting} disabled={exporting || results.length === 0}>
                 CSV
               </Button>
             </View>
@@ -199,19 +205,19 @@ export default function SearchScreen() {
         onChange={(iso) => {
           // Keep the range the right way round.
           setCustom((c) => (picking === 'from' ? { from: iso, to: iso > c.to ? iso : c.to } : { from: iso < c.from ? iso : c.from, to: iso }));
-          setPicking(null);
         }}
       />
     </View>
   );
 }
 
-function ChipRow({ children }: { children: React.ReactNode }) {
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
-      {children}
-    </ScrollView>
-  );
+function useDebounced<T>(value: T, ms = 200): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
 }
 
 const styles = StyleSheet.create({
@@ -219,9 +225,7 @@ const styles = StyleSheet.create({
   list: { paddingBottom: 32 },
   more: { padding: 16, textAlign: 'center' },
   filters: { padding: 16, gap: 12 },
-  chips: { gap: 8 },
   range: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  date: { height: 44 },
   amounts: { flexDirection: 'row', gap: 12 },
   amount: { flex: 1 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

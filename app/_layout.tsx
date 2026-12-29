@@ -6,8 +6,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { Button, IconButton, PaperProvider, Text } from 'react-native-paper';
+import { PaperProvider, Text } from 'react-native-paper';
 
+import { Button, IconButton } from '@/components/Controls';
 import { initAuth, setNewPassword } from '@/lib/auth/auth';
 import { useAuthStore, usePasswordResetStore } from '@/lib/auth/store';
 import { installCrashLog, recordCrash } from '@/lib/crashLog';
@@ -150,7 +151,7 @@ function AppStack() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  back: { width: 44, height: 44, margin: 4 },
+  back: { margin: 4 },
   crash: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
   crashText: { textAlign: 'center' },
   headerTitle: { fontWeight: '600' },

@@ -14,7 +14,7 @@ it('reads its own export back', () => {
     { date: '2026-10-02', type: 'expense', amount: 25050, category: 'Food', account: 'Cash', toAccount: '', note: '=1+1, really' },
     { date: '2026-10-03', type: 'transfer', amount: 20000, category: '', account: 'Cash', toAccount: 'bKash', note: '' },
   ]);
-  expect([badLines, ambiguousDates]).toEqual([[], null]);
+  expect([badLines, ambiguousDates]).toEqual([[], false]);
 });
 
 it('takes the type from the sign or from separate columns, and reports unreadable lines', () => {
@@ -24,9 +24,9 @@ it('takes the type from the sign or from separate columns, and reports unreadabl
 });
 
 it('settles day/month order from the whole file, else asks', () => {
-  expect(parseImport('Date,Amount\n03/04/2026,1\n25/04/2026,1')).toMatchObject({ ambiguousDates: null, rows: [{ date: '2026-04-03' }, { date: '2026-04-25' }] });
-  expect(parseImport('Date,Amount\n03/04/2026,1')).toMatchObject({ ambiguousDates: 'dmy', rows: [{ date: '2026-04-03' }] });
-  expect(parseImport('Date,Amount\n03/04/2026,1', 'mdy')).toMatchObject({ ambiguousDates: 'mdy', rows: [{ date: '2026-03-04' }] });
+  expect(parseImport('Date,Amount\n03/04/2026,1\n25/04/2026,1')).toMatchObject({ ambiguousDates: false, rows: [{ date: '2026-04-03' }, { date: '2026-04-25' }] });
+  expect(parseImport('Date,Amount\n03/04/2026,1')).toMatchObject({ ambiguousDates: true, rows: [{ date: '2026-04-03' }] });
+  expect(parseImport('Date,Amount\n03/04/2026,1', 'mdy')).toMatchObject({ ambiguousDates: true, rows: [{ date: '2026-03-04' }] });
 });
 
 it('refuses a file without the needed columns', () => {

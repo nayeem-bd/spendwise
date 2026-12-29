@@ -18,7 +18,7 @@ type Props = {
   onDismiss: () => void;
 };
 
-/** Change password, choose a new one after a reset link, or confirm deleting the account. Render only while open. */
+/** Change password, choose a new one after a reset link, log in again, or confirm deleting the account. Render only while open. */
 export function PasswordDialog({ title, message, confirmLabel, ask, destructive, onSubmit, onDismiss }: Props) {
   const { t } = useT();
   const theme = useTheme();
@@ -27,7 +27,10 @@ export function PasswordDialog({ title, message, confirmLabel, ask, destructive,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const ready = !busy && (!ask.current || !!current) && (!ask.next || !!next);
+
   const submit = async () => {
+    if (!ready) return; // Enter in the field
     setBusy(true);
     setError(null);
     try {
@@ -45,10 +48,10 @@ export function PasswordDialog({ title, message, confirmLabel, ask, destructive,
         <Dialog.Title>{title}</Dialog.Title>
         <Dialog.Content style={styles.content}>
           {message && <Text>{message}</Text>}
-          {ask.current && <PasswordInput label={t(ask.next ? 'auth.currentPassword' : 'auth.password')} kind="current" value={current} onChangeText={setCurrent} />}
+          {ask.current && <PasswordInput label={t(ask.next ? 'auth.currentPassword' : 'auth.password')} kind="current" value={current} onChangeText={setCurrent} onSubmitEditing={ask.next ? undefined : () => void submit()} />}
           {ask.next && (
             <>
-              <PasswordInput label={t('auth.newPassword')} kind="new" value={next} onChangeText={setNext} />
+              <PasswordInput label={t('auth.newPassword')} kind="new" value={next} onChangeText={setNext} onSubmitEditing={() => void submit()} />
               {!error && <HelperText type="info">{t('auth.passwordRule')}</HelperText>}
             </>
           )}
@@ -58,7 +61,7 @@ export function PasswordDialog({ title, message, confirmLabel, ask, destructive,
           <Button onPress={onDismiss} disabled={busy}>
             {t('common.cancel')}
           </Button>
-          <Button onPress={() => void submit()} loading={busy} disabled={busy || (ask.current && !current) || (ask.next && !next)} textColor={destructive ? theme.colors.error : undefined}>
+          <Button onPress={() => void submit()} loading={busy} disabled={!ready} textColor={destructive ? theme.colors.error : undefined}>
             {confirmLabel}
           </Button>
         </Dialog.Actions>

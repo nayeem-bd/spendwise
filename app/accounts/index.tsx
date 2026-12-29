@@ -11,7 +11,8 @@ import { Section } from '@/components/Section';
 import { useT } from '@/i18n/i18n';
 import { useFormat } from '@/i18n/useFormat';
 import { useUser } from '@/lib/auth/store';
-import { listAccountsWithBalance, netWorth, type AccountWithBalance } from '@/lib/db/repositories/accounts';
+import { isRegular, listAccountsWithBalance, type AccountWithBalance } from '@/lib/db/repositories/accounts';
+import { sharingSummary } from '@/lib/db/repositories/sharing';
 import { useLocalQuery } from '@/lib/db/useLocalQuery';
 import { addPoisha } from '@/utils/money';
 
@@ -23,12 +24,11 @@ export default function AccountsScreen() {
   const f = useFormat();
   const user = useUser();
   const theme = useTheme();
-  const tables = ['accounts', 'transactions'] as const;
-  const wallets = useLocalQuery((db) => listAccountsWithBalance(db, 'regular'), tables);
-  // A loan from your own savings is listed once, under Loans.
-  const savings = useLocalQuery((db) => listAccountsWithBalance(db, 'savings').filter((a) => !a.loan), tables);
-  const loans = useLocalQuery((db) => listAccountsWithBalance(db, 'loans'), tables);
-  const worth = useLocalQuery((db) => netWorth(db, user.id), tables);
+  const all = useLocalQuery((db) => listAccountsWithBalance(db), ['accounts', 'transactions']);
+  const shared = useLocalQuery(sharingSummary, ['account_members']);
+  const wallets = all.filter(isRegular);
+  const savings = all.filter((a) => a.savings && !a.loan);
+  const loans = all.filter((a) => a.loan);
   // Your money: accounts others shared with you count in their total, not yours.
   const total = (list: AccountWithBalance[]) => f.money(addPoisha(...list.filter((a) => a.userId === user.id).map((a) => a.balance)));
   const sum = (list: AccountWithBalance[]) => (
@@ -45,7 +45,7 @@ export default function AccountsScreen() {
           {t('account.netWorth')}
         </Text>
         <Text variant="headlineMedium" style={[styles.number, styles.bold]}>
-          {f.money(worth)}
+          {total(all)}
         </Text>
         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
           {t('account.netWorthHint')}
@@ -53,7 +53,7 @@ export default function AccountsScreen() {
       </View>
       <Section title={t('account.wallets')} action={sum(wallets)} separators>
         {wallets.map((a) => (
-          <AccountRow key={a.id} account={a} />
+          <AccountRow key={a.id} account={a} shared={shared} />
         ))}
         <AddRow title={t('account.new')} onPress={() => create()} />
         <JoinSharedAccount />
@@ -61,14 +61,14 @@ export default function AccountsScreen() {
       <Section title={t('savings.title')} action={sum(savings)} separators>
         {savings.length === 0 && <EmptyState icon="piggy-bank-outline" text={t('savings.empty')} />}
         {savings.map((a) => (
-          <AccountRow key={a.id} account={a} />
+          <AccountRow key={a.id} account={a} shared={shared} />
         ))}
         <AddRow title={t('savings.newAccount')} onPress={() => create({ savings: '1' })} />
       </Section>
       <Section title={t('loans.title')} action={sum(loans)} separators>
         {loans.length === 0 && <EmptyState icon="handshake-outline" text={t('loans.empty')} />}
         {loans.map((a) => (
-          <AccountRow key={a.id} account={a} />
+          <AccountRow key={a.id} account={a} shared={shared} />
         ))}
         <AddRow title={t('loans.newPerson')} onPress={() => create({ loan: '1' })} />
         <AddRow title={t('savings.newLoan')} description={t('savings.newLoanHint')} onPress={() => create({ savings: '1', loan: '1' })} />

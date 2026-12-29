@@ -24,7 +24,6 @@ import { useMonthStore } from '@/store/month';
 import { saveMonthStart } from '@/store/monthStart';
 import { showNotice } from '@/store/notice';
 import { setQuickSave, useQuickSaveStore } from '@/store/quickSave';
-import { monthStartDay } from '@/utils/date';
 import { setThemePreference, useThemeStore, type ThemePreference } from '@/store/theme';
 
 export default function SettingsScreen() {
@@ -35,8 +34,7 @@ export default function SettingsScreen() {
   const [confirm, setConfirm] = useState<{ pending: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
-  useMonthStore((st) => st.month); // changing the start day resets it: show the new day
-  const startDay = monthStartDay();
+  const startDay = useMonthStore((st) => st.startDay);
   const [pickDay, setPickDay] = useState(false);
   const [passwordFor, setPasswordFor] = useState<'change' | 'delete' | null>(null);
   const quickSave = useQuickSaveStore((st) => st.on);

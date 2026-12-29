@@ -1,7 +1,7 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, IconButton, Text, TextInput } from 'react-native-paper';
+import { StyleSheet, View } from 'react-native';
+import { Text, TextInput } from 'react-native-paper';
 
-import { Chip } from '@/components/Controls';
+import { Button, Chip, ChipRow, IconButton } from '@/components/Controls';
 import { useT } from '@/i18n/i18n';
 import { useDisplayName } from '@/i18n/names';
 import { useFormat } from '@/i18n/useFormat';
@@ -32,7 +32,7 @@ export function SplitEditor({ total, parts, categories, mainCategoryId, onChange
   return (
     <View style={styles.box}>
       {parts.map((part, i) => (
-        <View key={i}>
+        <View key={i} style={styles.part}>
           <View style={styles.line}>
             <TextInput
               style={styles.amount}
@@ -43,9 +43,9 @@ export function SplitEditor({ total, parts, categories, mainCategoryId, onChange
               onChangeText={(amountText) => patch(i, { amountText })}
               keyboardType="decimal-pad"
             />
-            <IconButton icon="close" style={styles.remove} accessibilityLabel={t('split.remove')} onPress={() => onChange(parts.filter((_, j) => j !== i))} />
+            <IconButton icon="close" accessibilityLabel={t('split.remove')} onPress={() => onChange(parts.filter((_, j) => j !== i))} />
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
+          <ChipRow>
             {categories
               .filter((c) => c.id !== mainCategoryId)
               .map((c) => (
@@ -53,7 +53,7 @@ export function SplitEditor({ total, parts, categories, mainCategoryId, onChange
                   {name(c.id, c.name)}
                 </Chip>
               ))}
-          </ScrollView>
+          </ChipRow>
         </View>
       ))}
       {parts.length > 0 && left !== null && (
@@ -61,7 +61,7 @@ export function SplitEditor({ total, parts, categories, mainCategoryId, onChange
           {t('split.left', { name: main ? name(main.id, main.name) : t('transaction.category'), amount: f.money(left) })}
         </Text>
       )}
-      <Button icon="call-split" style={styles.add} contentStyle={styles.addContent} onPress={() => onChange([...parts, { categoryId: null, amountText: '' }])}>
+      <Button icon="call-split" style={styles.add} onPress={() => onChange([...parts, { categoryId: null, amountText: '' }])}>
         {t(parts.length > 0 ? 'split.addAnother' : 'split.add')}
       </Button>
     </View>
@@ -70,10 +70,8 @@ export function SplitEditor({ total, parts, categories, mainCategoryId, onChange
 
 const styles = StyleSheet.create({
   box: { gap: 8 },
+  part: { gap: 8 },
   line: { flexDirection: 'row', alignItems: 'center' },
   amount: { flex: 1 },
-  remove: { width: 44, height: 44, margin: 0 },
-  chips: { gap: 8, paddingTop: 8 },
-  addContent: { height: 44 },
   add: { alignSelf: 'flex-start' },
 });

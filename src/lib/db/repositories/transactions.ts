@@ -5,11 +5,12 @@ import { monthRange } from '@/utils/date';
 
 import type { Poisha } from '@/utils/money';
 
+import { batchChanges } from '../changes';
 import { newId } from '../id';
 import { accounts, categories, recurringRules, transactions, type Transaction } from '../schema';
 import type { LocalDb } from '../types';
-import { patchRow, softDeleteRow, upsertRow } from '../write';
-import { touchesHidden, touchesLoan, touchesSavings } from './accounts';
+import { patchRow, restoreRow, softDeleteRow, upsertRow } from '../write';
+import { touchesHidden } from './accounts';
 import { deleteAttachmentsOf, restoreAttachments } from './attachments';
 import { ValidationError } from './validate';
 
@@ -85,18 +86,17 @@ export function saveSpentLoan(db: LocalDb, userId: string, input: Common & { cat
  * budgets, reports and sync need nothing special. Returns them in order.
  */
 export function saveSplit(db: LocalDb, userId: string, input: EntryInput, parts: { categoryId: string; amount: Poisha }[]): Transaction[] {
-  return db.transaction((tx) => parts.map((part) => saveTransaction(tx, userId, { ...input, ...part })));
+  return batchChanges(() => db.transaction((tx) => parts.map((part) => saveTransaction(tx, userId, { ...input, ...part }))));
 }
 
 /** Soft-deletes the transaction and its photos. Call the returned function to undo. */
 export function deleteTransaction(db: LocalDb, id: string): () => void {
-  const row = getTransaction(db, id);
+  const wasLive = getTransaction(db, id)?.deletedAt === null;
   softDeleteRow(db, transactions, id);
   const photos = deleteAttachmentsOf(db, id);
   return () => {
-    if (!row || row.deletedAt) return;
-    const { createdAt: _c, updatedAt: _u, deletedAt: _d, serverSeq: _s, ...fields } = row;
-    upsertRow(db, transactions, fields);
+    if (!wasLive) return;
+    restoreRow(db, transactions, id);
     restoreAttachments(db, photos);
   };
 }
@@ -151,8 +151,8 @@ const onAccount = (id: string) => or(eq(transactions.accountId, id), eq(transact
 export type ListOptions = {
   month?: string; // 'YYYY-MM'
   limit?: number;
-  /** 'main': hide rows touching a savings or loan account; 'savings' / 'loans': only those; 'all' (default): everything, e.g. CSV. */
-  scope?: 'main' | 'savings' | 'loans' | 'all';
+  /** 'main': leave out rows touching a savings or loan account. Default: everything, e.g. for CSV. */
+  scope?: 'main';
   /** Only rows from or to this account. */
   accountId?: string;
 };
@@ -162,13 +162,13 @@ export type ListOptions = {
  * rows even if those were deleted.
  */
 export function listTransactions(db: LocalDb, options: ListOptions = {}): TransactionListItem[] {
-  const { month, limit = 1000, scope = 'all', accountId } = options;
+  const { month, limit = 1000, scope, accountId } = options;
   const range = month ? monthRange(month) : null;
   return selectList(
     db,
     and(
       range ? between(transactions.occurredOn, range.start, range.end) : undefined,
-      { main: not(touchesHidden), savings: touchesSavings, loans: touchesLoan, all: undefined }[scope],
+      scope === 'main' ? not(touchesHidden) : undefined,
       accountId ? onAccount(accountId) : undefined,
     ),
     limit,

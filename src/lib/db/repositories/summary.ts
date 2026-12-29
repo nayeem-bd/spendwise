@@ -87,20 +87,12 @@ export type MonthPoint = { month: string; income: Poisha; expense: Poisha };
 /** Income and expense for `count` months ending at `endMonth`, oldest first, zero-filled. */
 export function monthlyTrend(db: LocalDb, endMonth: string, count = 6): MonthPoint[] {
   const months = Array.from({ length: count }, (_, i) => addMonths(endMonth, i - count + 1));
-  const start = monthRange(months[0]!).start;
-  const end = monthRange(endMonth).end;
   // Same rule as monthOf(): a date belongs to the month it falls in once shifted back by the start day.
   const month = sql<string>`substr(date(${transactions.occurredOn}, ${`-${monthStartDay() - 1} days`}), 1, 7)`;
   const rows = db
     .select({ month, type: transactions.type, total: sum(transactions.amount).mapWith(Number) })
     .from(transactions)
-    .where(
-      and(
-        isNull(transactions.deletedAt),
-        between(transactions.occurredOn, start, end),
-        not(touchesHidden),
-      ),
-    )
+    .where(inMonth(months[0]!, endMonth))
     .groupBy(sql`1`, transactions.type)
     .all();
   return months.map((m) => {

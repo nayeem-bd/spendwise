@@ -33,7 +33,7 @@ export default function BudgetEditScreen() {
   );
   const [existing] = useState(() => (isNew ? undefined : getBudget(getDb(), categoryId, month)));
   const [amountText, setAmountText] = useState(existing ? poishaToInput(existing.amount) : '');
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ amount?: string; form?: string }>({});
   const [confirmRemove, setConfirmRemove] = useState(false);
 
   // Expense categories that don't have a budget yet this month.
@@ -53,18 +53,18 @@ export default function BudgetEditScreen() {
   const save = () => {
     const amount = parseTaka(amountText);
     if (amount === null || amount <= 0) {
-      setError(translate('error.Enter a budget above ৳0'));
+      setErrors({ amount: translate('error.Enter a budget above ৳0') });
       return;
     }
     if (isNew && !categoryId) {
-      setError(translate('error.Pick a category'));
+      setErrors({ form: translate('error.Pick a category') });
       return;
     }
     try {
       setBudget(getDb(), user.id, { categoryId, month, amount });
       goBack();
     } catch (e) {
-      setError(translateError(e));
+      setErrors({ form: translateError(e) });
     }
   };
 
@@ -95,11 +95,11 @@ export default function BudgetEditScreen() {
         value={amountText}
         onChangeText={setAmountText}
         keyboardType="decimal-pad"
-        error={error === translate('error.Enter a budget above ৳0')}
+        error={!!errors.amount}
         placeholder={t('budget.placeholder')}
         autoFocus={!isNew}
       />
-      <FormError message={error} />
+      <FormError message={errors.amount ?? errors.form} />
       <Button mode="contained" onPress={save}>
         {t('common.save')}
       </Button>

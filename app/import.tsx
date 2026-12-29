@@ -1,5 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { router, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { Button, ProgressBar, Text } from 'react-native-paper';
@@ -14,6 +14,7 @@ import { useUser } from '@/lib/auth/store';
 import { getDb } from '@/lib/db/client';
 import { chunkByDay, importRows } from '@/lib/db/repositories/importCsv';
 import { readTextFile } from '@/lib/export/readFile';
+import { goBack } from '@/lib/nav';
 import { showNotice } from '@/store/notice';
 import { parseImport, type DateOrder, type ParsedImport } from '@/utils/importCsv';
 
@@ -64,7 +65,7 @@ export default function ImportScreen() {
         await new Promise((resolve) => setTimeout(resolve, 0)); // let the bar move
       }
       showNotice(t('import.done', { added, skipped }));
-      router.back();
+      goBack();
     } catch (e) {
       // What was added stays; importing the file again skips it.
       setError(`${translateError(e)} ${t('import.stopped', { added })}`);

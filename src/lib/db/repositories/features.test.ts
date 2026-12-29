@@ -3,10 +3,12 @@ import { parseImport } from '@/utils/importCsv';
 import { formatMonth, monthOf, monthRange, setMonthStartDay, shiftMonth, daysLeftInMonth } from '@/utils/date';
 import type { Poisha } from '@/utils/money';
 
+import { onTablesChanged } from '../changes';
 import { defaultRowId } from '../defaults';
+import { transactions } from '../schema';
 import { seedDefaults } from '../seed';
 import type { LocalDb } from '../types';
-import { createAccount, listAccounts, netWorth, updateAccount } from './accounts';
+import { createAccount, listAccounts, listAccountsWithBalance, updateAccount } from './accounts';
 import { addAttachment, getAttachmentData, listAttachments, pendingUploadIds } from './attachments';
 import { chunkByDay, importRows } from './importCsv';
 import { createRecurring, materializeRecurring, updateRecurring, upcomingOccurrences } from './recurring';
@@ -79,13 +81,14 @@ it('upcomingOccurrences lists what is due after today, not paused rules', () => 
   expect(upcomingOccurrences(db, '2026-10-08', 14)).toEqual([]);
 });
 
-it('netWorth counts wallets, savings and loans once each', () => {
+it('every account has exactly one kind, so a sum over all counts each once', () => {
   const make = (over: object, balance: number) => createAccount(db, USER, { name: 'x', initialBalance: p(balance), icon: 'cash', color: '#fff', ...over });
   make({}, 1000);
   make({ savings: true }, 500);
   make({ loan: true }, -200);
   make({ savings: true, loan: true }, -50);
-  expect(netWorth(db, USER)).toBe(1250);
+  const sum = (kind?: 'regular' | 'savings' | 'loans') => listAccountsWithBalance(db, kind).reduce((n, a) => n + a.balance, 0);
+  expect([sum('regular'), sum('savings'), sum('loans'), sum()]).toEqual([1000, 500, -250, 1250]);
 });
 
 it('listTags finds #tags in notes, Bangla too, most used first', () => {
@@ -126,4 +129,22 @@ describe('importRows', () => {
     expect(chunks.map((c) => c.length)).toEqual([3, 5]);
     expect(chunks.map((c) => importRows(db, USER, c).added)).toEqual([3, 5]);
   });
+});
+
+it('several writes in a batch notify once', () => {
+  const heard: string[][] = [];
+  const off = onTablesChanged((tables) => heard.push([...tables]));
+  importRows(db, USER, parseImport('Date,Amount\n2026-10-01,-5\n2026-10-02,-6').rows);
+  off();
+  expect(heard).toHaveLength(1);
+  expect(heard[0]).toContain('transactions');
+});
+
+it('undo beats a delete stamped by a fast clock', () => {
+  const tx = spend('2026-10-01', 5, 'x');
+  db.update(transactions).set({ updatedAt: '2099-01-01T00:00:00.000Z' }).run();
+  deleteTransaction(db, tx.id)();
+  const row = db.select().from(transactions).get()!;
+  expect(row.deletedAt).toBeNull();
+  expect(row.updatedAt > '2099-01-01T00:00:00.001Z').toBe(true);
 });
