@@ -139,6 +139,7 @@ export const bn: Record<StringKey, string> = {
   'search.max': 'সর্বোচ্চ ৳',
   'search.results': '{count}টি ফলাফল',
   'search.resultOne': '১টি ফলাফল',
+  'search.more': 'সবচেয়ে নতুন {count}টি দেখানো হচ্ছে। CSV-তে সবগুলো থাকবে।',
   'search.empty': 'কোনো লেনদেন মেলেনি',
 
   'category.new': 'নতুন ক্যাটাগরি',
@@ -238,6 +239,7 @@ export const bn: Record<StringKey, string> = {
   'receipt.delete': 'ছবি মুছুন',
   'receipt.deleteTitle': 'ছবি মুছবেন?',
   'receipt.deleteMessage': 'আপনার সব ডিভাইসে এই লেনদেন থেকে ছবিটি মুছে যাবে।',
+  'receipt.startsLater': 'এটি পরে শুরু হবে, তাই এখনই ছবি যোগ করা যাবে না। ছবিটি সরান অথবা আগের তারিখ বেছে নিন।',
   'receipt.offline': 'দেখতে ইন্টারনেট লাগবে',
 
   'lock.locked': 'SpendWise লক করা আছে',

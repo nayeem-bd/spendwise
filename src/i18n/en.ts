@@ -151,6 +151,7 @@ export const en = {
   'search.max': 'Max ৳',
   'search.results': '{count} results',
   'search.resultOne': '1 result',
+  'search.more': 'Showing the newest {count}. The CSV has all of them.',
   'search.empty': 'No transactions match',
 
   // Categories / accounts
@@ -255,6 +256,7 @@ export const en = {
   'receipt.delete': 'Delete photo',
   'receipt.deleteTitle': 'Delete photo?',
   'receipt.deleteMessage': 'The photo is removed from this transaction on all your devices.',
+  'receipt.startsLater': 'This repeat starts later, so there is nothing to attach the photo to yet. Remove the photo or pick an earlier date.',
   'receipt.offline': 'Connect to see',
 
   // Lock, reminder, update

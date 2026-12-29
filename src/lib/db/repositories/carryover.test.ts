@@ -9,7 +9,7 @@ import { carryOverBalances, refreshCarryovers } from './carryover';
 import { listCategories } from './categories';
 import { monthlyTrend, monthTotals } from './summary';
 import { outbox } from '../schema';
-import { deleteTransaction, groupByDay, listTransactions, saveTransaction, totalsOf } from './transactions';
+import { deleteTransaction, groupByDay, listTransactions, saveTransaction, searchTotals } from './transactions';
 
 const USER = '11111111-1111-1111-1111-111111111111';
 const p = (n: number) => n as Poisha;
@@ -38,7 +38,7 @@ describe('carryOverBalances', () => {
     // In the balance, but not income a second time.
     expect(monthTotals(db, '2026-11')).toEqual({ income: 0, carried: 70000, expense: 1000, saved: 0, balance: 69000 });
     expect(monthlyTrend(db, '2026-11', 2).map((m) => m.income)).toEqual([100000, 0]);
-    expect(totalsOf(listTransactions(db)).income).toBe(100000);
+    expect(searchTotals(db, {}).income).toBe(100000);
     expect(groupByDay(carried())[0]!.net).toBe(0);
   });
 

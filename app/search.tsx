@@ -7,8 +7,9 @@ import { TransactionRow } from '@/components/TransactionRow';
 import { translateError, useT, type StringKey } from '@/i18n/i18n';
 import { useDisplayName } from '@/i18n/names';
 import { useFormat } from '@/i18n/useFormat';
+import { getDb } from '@/lib/db/client';
 import { listCategories } from '@/lib/db/repositories/categories';
-import { searchTransactions, totalsOf, type TransactionFilter } from '@/lib/db/repositories/transactions';
+import { searchTotals, searchTransactions, type TransactionFilter } from '@/lib/db/repositories/transactions';
 import type { TransactionType } from '@/lib/db/schema';
 import { useLocalQuery } from '@/lib/db/useLocalQuery';
 import { exportTransactions } from '@/lib/export/exportTransactions';
@@ -78,12 +79,12 @@ export default function SearchScreen() {
     [text, types, categoryIds, period, minText, maxText],
   );
   const results = useLocalQuery((db) => searchTransactions(db, filter), ['transactions', 'categories', 'accounts'], [filter]);
-  const totals = totalsOf(results);
+  const totals = useLocalQuery((db) => searchTotals(db, filter), ['transactions', 'categories', 'accounts'], [filter]);
   const [exporting, setExporting] = useState(false);
   const exportResults = async () => {
     setExporting(true);
     try {
-      await exportTransactions(results);
+      await exportTransactions(searchTransactions(getDb(), filter, totals.count));
     } catch (e) {
       showNotice(translateError(e));
     } finally {
@@ -135,7 +136,7 @@ export default function SearchScreen() {
             <Divider />
             <View style={styles.summaryRow}>
               <Text variant="labelLarge" style={styles.summary}>
-                {t(results.length === 1 ? 'search.resultOne' : 'search.results', { count: results.length })}
+                {t(totals.count === 1 ? 'search.resultOne' : 'search.results', { count: totals.count })}
                 {totals.expense > 0 && <Text style={{ color: theme.colors.onSurface }}> · −{f.money(totals.expense)}</Text>}
                 {totals.income > 0 && <Text style={{ color: colors.income }}> · +{f.money(totals.income)}</Text>}
               </Text>
@@ -144,6 +145,13 @@ export default function SearchScreen() {
               </Button>
             </View>
           </View>
+        }
+        ListFooterComponent={
+          totals.count > results.length ? (
+            <Text variant="bodySmall" style={[styles.more, { color: theme.colors.onSurfaceVariant }]}>
+              {t('search.more', { count: results.length })}
+            </Text>
+          ) : null
         }
         ListEmptyComponent={<EmptyState icon="magnify-close" text={t('search.empty')} />}
         renderItem={({ item, index }) => (
@@ -167,6 +175,7 @@ function ChipRow({ children }: { children: React.ReactNode }) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   list: { paddingBottom: 32 },
+  more: { padding: 16, textAlign: 'center' },
   filters: { padding: 16, gap: 12 },
   chips: { gap: 8 },
   amounts: { flexDirection: 'row', gap: 12 },

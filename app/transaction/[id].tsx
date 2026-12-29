@@ -18,7 +18,7 @@ import { memberEmail, sharingSummary } from '@/lib/db/repositories/sharing';
 import { addAttachment, deleteAttachment, listAttachments } from '@/lib/db/repositories/attachments';
 import { budgetCrossings, budgetStatuses, type BudgetStatus } from '@/lib/db/repositories/budgets';
 import { listCategories } from '@/lib/db/repositories/categories';
-import { createRecurring, getRecurring, materializeRecurring } from '@/lib/db/repositories/recurring';
+import { createRecurring, getRecurring, materializeRecurring, occurrenceId } from '@/lib/db/repositories/recurring';
 import { frequentNotes } from '@/lib/db/repositories/summary';
 import { deleteTransaction, getTransaction, saveSpentLoan, saveTransaction, type TransactionInput } from '@/lib/db/repositories/transactions';
 import type { Account } from '@/lib/db/schema';
@@ -86,6 +86,9 @@ export default function TransactionScreen() {
   const [pendingPhotos, setPendingPhotos] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  // A repeat that starts later has no transaction yet for a receipt to belong to.
+  const startsLater = isNew && repeat !== 'never' && occurredOn > todayISO();
 
   const categoryType = type === 'income' ? 'income' : 'expense';
   // Carryover rows are tied to their wallet and stay out of its balance only while they keep this category.
@@ -166,6 +169,11 @@ export default function TransactionScreen() {
       haptic('error');
       return;
     }
+    if (startsLater && pendingPhotos.length > 0) {
+      setError(t('receipt.startsLater'));
+      haptic('error');
+      return;
+    }
     const common = { amount, accountId: selectedAccountId ?? '', note, occurredOn };
     const month = monthOf(occurredOn);
     const before = budgetStatuses(getDb(), month);
@@ -174,17 +182,19 @@ export default function TransactionScreen() {
         ? { ...common, type, toAccountId: selectedToAccountId ?? '' }
         : { ...common, type, categoryId: categoryId ?? '' };
     try {
+      let savedId: string;
       if (isNew && repeat !== 'never') {
         // The rule creates this occurrence (and later ones) with its own ids.
-        createRecurring(getDb(), user.id, input, repeat);
+        const rule = createRecurring(getDb(), user.id, input, repeat);
         materializeRecurring(getDb(), todayISO());
-        if (occurredOn > todayISO()) showNotice(t('recurring.startsLater', { frequency: t(`repeat.${repeat}`), day: f.day(occurredOn) }));
+        savedId = occurrenceId(rule.id, occurredOn);
+        if (startsLater) showNotice(t('recurring.startsLater', { frequency: t(`repeat.${repeat}`), day: f.day(occurredOn) }));
       } else {
-        const saved = spentLoan
+        savedId = (spentLoan
           ? saveSpentLoan(getDb(), user.id, { ...common, categoryId: categoryId ?? '' }, spentLoan.id)
-          : saveTransaction(getDb(), user.id, input, isNew ? undefined : params.id);
-        for (const photo of pendingPhotos) addAttachment(getDb(), user.id, saved.id, photo);
+          : saveTransaction(getDb(), user.id, input, isNew ? undefined : params.id)).id;
       }
+      for (const photo of pendingPhotos) addAttachment(getDb(), user.id, savedId, photo);
       const crossed = budgetCrossings(before, budgetStatuses(getDb(), month));
       if (crossed.length) showNotice(crossed.map(describeBudgetAlert).join('\n'));
       haptic(crossed.length ? 'warning' : 'success');
@@ -291,7 +301,7 @@ export default function TransactionScreen() {
         </ScrollView>
       )}
 
-      {!(isNew && repeat !== 'never') && (
+      {(!startsLater || pendingPhotos.length > 0) && (
         <ReceiptStrip
           savedIds={savedPhotoIds}
           pending={pendingPhotos}

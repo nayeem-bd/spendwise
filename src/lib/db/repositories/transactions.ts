@@ -1,4 +1,4 @@
-import { and, between, desc, eq, getTableColumns, gte, inArray, isNull, lte, not, or, sql, type SQL } from 'drizzle-orm';
+import { and, between, count, desc, eq, getTableColumns, gte, inArray, isNull, lte, not, or, sql, sum, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 
 import { monthRange } from '@/utils/date';
@@ -9,7 +9,7 @@ import { newId } from '../id';
 import { accounts, categories, recurringRules, transactions, type Transaction } from '../schema';
 import type { LocalDb } from '../types';
 import { patchRow, softDeleteRow, upsertRow } from '../write';
-import { carryoverCategoryId, touchesHidden, touchesLoan, touchesSavings } from './accounts';
+import { carryoverCategoryId, carryoverCategoryIds, touchesHidden, touchesLoan, touchesSavings } from './accounts';
 import { deleteAttachmentsOf } from './attachments';
 import { ValidationError } from './validate';
 
@@ -91,7 +91,23 @@ export function getTransaction(db: LocalDb, id: string): Transaction | undefined
 
 const toAccounts = alias(accounts, 'to_accounts');
 
+/** On web one query result can't exceed 1 MB: past that the SQLite worker crashes and the page freezes for 10 s. */
+const PAGE_ROWS = 500;
+
 function selectList(db: LocalDb, where: SQL | undefined, limit: number): TransactionListItem[] {
+  const items: TransactionListItem[] = [];
+  while (items.length < limit) {
+    const size = Math.min(PAGE_ROWS, limit - items.length);
+    const page = selectPage(db, where, size, items.at(-1));
+    items.push(...page);
+    if (page.length < size) break;
+  }
+  return items;
+}
+
+function selectPage(db: LocalDb, where: SQL | undefined, limit: number, after?: TransactionListItem): TransactionListItem[] {
+  // Continue after the last row (not OFFSET, which re-reads every earlier page).
+  const rest = after && sql`(${transactions.occurredOn}, ${transactions.createdAt}, ${transactions.id}) < (${after.occurredOn}, ${after.createdAt}, ${after.id})`;
   return db
     .select({
       ...getTableColumns(transactions),
@@ -108,8 +124,8 @@ function selectList(db: LocalDb, where: SQL | undefined, limit: number): Transac
     .leftJoin(accounts, eq(accounts.id, transactions.accountId))
     .leftJoin(toAccounts, eq(toAccounts.id, transactions.toAccountId))
     .leftJoin(recurringRules, and(eq(recurringRules.id, transactions.recurringId), isNull(recurringRules.deletedAt)))
-    .where(and(isNull(transactions.deletedAt), where))
-    .orderBy(desc(transactions.occurredOn), desc(transactions.createdAt))
+    .where(and(isNull(transactions.deletedAt), where, rest))
+    .orderBy(desc(transactions.occurredOn), desc(transactions.createdAt), desc(transactions.id)) // id: ties must not move between pages
     .limit(limit)
     .all();
 }
@@ -155,7 +171,7 @@ export type TransactionFilter = {
 /** LIKE pattern for a literal substring: % and _ in user input are not wildcards. */
 const containsPattern = (text: string) => `%${text.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
-export function searchTransactions(db: LocalDb, filter: TransactionFilter, limit = 2000): TransactionListItem[] {
+function searchWhere(filter: TransactionFilter): SQL | undefined {
   const conditions: (SQL | undefined)[] = [];
   const text = filter.text?.trim();
   if (text) {
@@ -169,22 +185,32 @@ export function searchTransactions(db: LocalDb, filter: TransactionFilter, limit
   if (filter.to) conditions.push(lte(transactions.occurredOn, filter.to));
   if (filter.minAmount !== undefined) conditions.push(gte(transactions.amount, filter.minAmount));
   if (filter.maxAmount !== undefined) conditions.push(lte(transactions.amount, filter.maxAmount));
-  return selectList(db, and(...conditions), limit);
+  return and(...conditions);
+}
+
+/** Matches, newest first. The screen lists up to `limit`; searchTotals covers all of them. */
+export function searchTransactions(db: LocalDb, filter: TransactionFilter, limit = 2000): TransactionListItem[] {
+  return selectList(db, searchWhere(filter), limit);
+}
+
+/** Count, income and expense of every match (transfers and carried-over balances aren't income or expense). */
+export function searchTotals(db: LocalDb, filter: TransactionFilter): { count: number; income: Poisha; expense: Poisha } {
+  const isCarried = sql<number>`coalesce(${inArray(transactions.categoryId, carryoverCategoryIds(db))}, 0)`;
+  const rows = db
+    .select({ type: transactions.type, isCarried, n: count(), total: sum(transactions.amount).mapWith(Number) })
+    .from(transactions)
+    .leftJoin(categories, eq(categories.id, transactions.categoryId))
+    .leftJoin(accounts, eq(accounts.id, transactions.accountId))
+    .leftJoin(toAccounts, eq(toAccounts.id, transactions.toAccountId))
+    .where(and(isNull(transactions.deletedAt), searchWhere(filter)))
+    .groupBy(transactions.type, isCarried)
+    .all();
+  const total = (type: 'income' | 'expense') => (rows.find((r) => r.type === type && !r.isCarried)?.total ?? 0) as Poisha;
+  return { count: rows.reduce((n, r) => n + r.n, 0), income: total('income'), expense: total('expense') };
 }
 
 /** Money carried over from last month: already counted as income when it came in. */
 const isCarried = (t: TransactionListItem) => t.type === 'income' && t.categoryId === carryoverCategoryId(t.userId);
-
-/** Income and expense totals of a list (transfers and carried-over balances excluded). */
-export function totalsOf(items: readonly TransactionListItem[]): { income: Poisha; expense: Poisha } {
-  let income = 0;
-  let expense = 0;
-  for (const t of items) {
-    if (t.type === 'income') income += isCarried(t) ? 0 : t.amount;
-    else if (t.type === 'expense') expense += t.amount;
-  }
-  return { income: income as Poisha, expense: expense as Poisha };
-}
 
 export type DaySection = { day: string; net: Poisha; data: TransactionListItem[] };
 
