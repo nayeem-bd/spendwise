@@ -48,8 +48,22 @@ export function formatDay(iso: string, today = todayISO(), lang: Lang = 'en'): s
 }
 
 // ---- Months ('YYYY-MM') ----
+//
+// A month can start on another day (a salary cycle, e.g. the 25th). It keeps the
+// name of the calendar month it starts in: with day 25, '2026-10' is 25 Oct – 24 Nov.
 
-export const monthOf = (iso: string): string => iso.slice(0, 7);
+let startDay = 1;
+export const monthStartDay = () => startDay;
+/** 1–28, so every month has that day. Set through src/store/monthStart.ts, which also refreshes the screens. */
+export const setMonthStartDay = (day: number) => {
+  startDay = Math.min(28, Math.max(1, Math.trunc(day) || 1));
+};
+
+const calendarMonth = (iso: string) => iso.slice(0, 7);
+
+export const monthOf = (iso: string): string => calendarMonth(addDays(iso, 1 - startDay));
+
+export const daysBetween = (from: string, to: string): number => (toUTC(to).getTime() - toUTC(from).getTime()) / 86_400_000;
 
 export function addMonths(month: string, n: number): string {
   const [y, m] = month.split('-').map(Number);
@@ -57,31 +71,39 @@ export function addMonths(month: string, n: number): string {
   return `${Math.floor(index / 12)}-${pad((index % 12) + 1)}`;
 }
 
+/** Last day of the calendar month, 28–31. */
+export function daysInCalendarMonth(month: string): number {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y!, m!, 0)).getUTCDate();
+}
+
 /** First and last day of a month as 'YYYY-MM-DD'. */
 export function monthRange(month: string): { start: string; end: string } {
-  const [y, m] = month.split('-').map(Number);
-  const lastDay = new Date(Date.UTC(y!, m!, 0)).getUTCDate();
-  return { start: `${month}-01`, end: `${month}-${pad(lastDay)}` };
+  const start = `${month}-${pad(startDay)}`;
+  return { start, end: addDays(`${addMonths(month, 1)}-${pad(startDay)}`, -1) };
 }
 
 /** `day` (default: the same day) `n` months away, clamped to short months: 31 Mar − 1 → 28 Feb. */
 export function shiftMonth(iso: string, n: number, day = Number(iso.slice(8))): string {
-  const { end } = monthRange(addMonths(monthOf(iso), n));
-  return end.slice(0, 8) + pad(Math.min(day, Number(end.slice(8))));
+  const month = addMonths(calendarMonth(iso), n);
+  return `${month}-${pad(Math.min(day, daysInCalendarMonth(month)))}`;
 }
 
 /** Days of `month` still ahead, counting today: the whole month if it is in the future, 0 if it is over. */
 export function daysLeftInMonth(month: string, today = todayISO()): number {
   const { start, end } = monthRange(month);
   if (today > end) return 0;
-  const last = Number(end.slice(8));
-  return today < start ? last : last - Number(today.slice(8)) + 1;
+  return daysBetween(today < start ? start : today, end) + 1;
 }
 
-/** "Oct 2026" */
+/** "Oct 2026", whatever day the user's months start on. */
+export const formatCalendarMonth = (month: string, lang: Lang = 'en'): string => localDigits(`${shortMonth(month, lang)} ${month.slice(0, 4)}`, lang);
+
+/** "Oct 2026", or "25 Oct – 24 Nov 2026" when months start on another day. */
 export function formatMonth(month: string, lang: Lang = 'en'): string {
-  const [y, m] = month.split('-').map(Number);
-  return localDigits(`${NAMES[lang].months[m! - 1]} ${y}`, lang);
+  if (startDay === 1) return formatCalendarMonth(month, lang);
+  const { end } = monthRange(month); // "25 Oct – 24 Nov 2026"
+  return localDigits(`${startDay} ${shortMonth(month, lang)} – ${Number(end.slice(8))} ${shortMonth(end, lang)} ${end.slice(0, 4)}`, lang);
 }
 
 // ---- Recurrence ----
@@ -102,8 +124,12 @@ export function nextOccurrence(iso: string, frequency: Frequency, anchorDay: num
 /** How far through `month` today is (0–1, counting today as done), or null unless it is the current month. */
 export function monthElapsed(month: string, today = todayISO()): number | null {
   if (monthOf(today) !== month) return null;
-  return Number(today.slice(8)) / Number(monthRange(month).end.slice(8));
+  const { start, end } = monthRange(month);
+  return (daysBetween(start, today) + 1) / (daysBetween(start, end) + 1);
 }
 
 /** Short weekday names starting Sunday, for calendar headers. */
 export const weekdayNames = (lang: Lang = 'en'): readonly string[] => NAMES[lang].days;
+
+/** "Oct": short month name for chart labels. */
+export const shortMonth = (month: string, lang: Lang = 'en'): string => NAMES[lang].months[Number(month.slice(5, 7)) - 1]!;

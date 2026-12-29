@@ -9,7 +9,7 @@ export type ServerRow = Record<string, unknown> & { id: string; server_seq?: num
 export type LocalRow = Record<string, unknown> & { id: string };
 
 const MONEY_COLUMNS: Record<SyncedTableName, readonly string[]> = {
-  accounts: ['initialBalance'],
+  accounts: ['initialBalance', 'targetAmount'],
   categories: [],
   transactions: ['amount'],
   budgets: ['amount'],

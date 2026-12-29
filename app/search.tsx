@@ -1,13 +1,17 @@
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Chip, Divider, Searchbar, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Divider, Searchbar, Text, TextInput, useTheme } from 'react-native-paper';
 
+import { Chip } from '@/components/Controls';
+import { DatePickerDialog } from '@/components/DateField';
 import { TransactionRow } from '@/components/TransactionRow';
 import { translateError, useT, type StringKey } from '@/i18n/i18n';
 import { useDisplayName } from '@/i18n/names';
 import { useFormat } from '@/i18n/useFormat';
 import { getDb } from '@/lib/db/client';
+import { useUser } from '@/lib/auth/store';
+import { listTags } from '@/lib/db/repositories/summary';
 import { listCategories } from '@/lib/db/repositories/categories';
 import { searchTotals, searchTransactions, type TransactionFilter } from '@/lib/db/repositories/transactions';
 import type { TransactionType } from '@/lib/db/schema';
@@ -21,13 +25,14 @@ import { page } from '@/components/layout';
 import { EmptyState } from '@/components/EmptyState';
 import { CardRow } from '@/components/Section';
 
-type Period = 'all' | 'month' | '3months' | 'year';
+type Period = 'all' | 'month' | '3months' | 'year' | 'custom';
 
 const PERIODS: { value: Period; label: StringKey }[] = [
   { value: 'all', label: 'search.allTime' },
   { value: 'month', label: 'search.thisMonth' },
   { value: '3months', label: 'search.last3Months' },
   { value: 'year', label: 'search.thisYear' },
+  { value: 'custom', label: 'search.custom' },
 ];
 
 const TYPES: { value: TransactionType; label: StringKey }[] = [
@@ -36,7 +41,7 @@ const TYPES: { value: TransactionType; label: StringKey }[] = [
   { value: 'transfer', label: 'type.transfer' },
 ];
 
-function periodRange(period: Period): { from?: string; to?: string } {
+function periodRange(period: Exclude<Period, 'custom'>): { from?: string; to?: string } {
   const today = todayISO();
   const month = monthOf(today);
   switch (period) {
@@ -59,10 +64,15 @@ export default function SearchScreen() {
   const f = useFormat();
   const name = useDisplayName();
   const colors = moneyColors(theme.dark);
+  const user = useUser();
+  // Charts and category rows open this screen already filtered.
+  const params = useLocalSearchParams<{ categoryId?: string; type?: TransactionType; from?: string; to?: string; scope?: 'main' }>();
   const [text, setText] = useState('');
-  const [period, setPeriod] = useState<Period>('all');
-  const [types, setTypes] = useState<TransactionType[]>([]);
-  const [categoryIds, setCategoryIds] = useState<string[]>([]);
+  const [period, setPeriod] = useState<Period>(params.from ? 'custom' : 'all');
+  const [custom, setCustom] = useState({ from: params.from ?? monthRange(monthOf(todayISO())).start, to: params.to ?? todayISO() });
+  const [picking, setPicking] = useState<'from' | 'to' | null>(null);
+  const [types, setTypes] = useState<TransactionType[]>(params.type ? [params.type] : []);
+  const [categoryIds, setCategoryIds] = useState<string[]>(params.categoryId ? [params.categoryId] : []);
   const [minText, setMinText] = useState('');
   const [maxText, setMaxText] = useState('');
 
@@ -72,12 +82,14 @@ export default function SearchScreen() {
       text,
       types,
       categoryIds,
-      ...periodRange(period),
+      ...(period === 'custom' ? custom : periodRange(period)),
+      scope: params.scope,
       minAmount: parseTaka(minText) ?? undefined,
       maxAmount: parseTaka(maxText) ?? undefined,
     }),
-    [text, types, categoryIds, period, minText, maxText],
+    [text, types, categoryIds, period, custom, params.scope, minText, maxText],
   );
+  const tags = useLocalQuery((db) => listTags(db, user.id).slice(0, 20), ['transactions']);
   const results = useLocalQuery((db) => searchTransactions(db, filter), ['transactions', 'categories', 'accounts'], [filter]);
   const totals = useLocalQuery((db) => searchTotals(db, filter), ['transactions', 'categories', 'accounts'], [filter]);
   const [exporting, setExporting] = useState(false);
@@ -102,17 +114,37 @@ export default function SearchScreen() {
         contentContainerStyle={[page.list, styles.list]}
         ListHeaderComponent={
           <View style={styles.filters}>
-            <Searchbar placeholder={t('search.placeholder')} value={text} onChangeText={setText} autoFocus />
+            <Searchbar placeholder={t('search.placeholder')} value={text} onChangeText={setText} autoFocus={!params.from} />
             <ChipRow>
               {PERIODS.map((p) => (
-                <Chip key={p.value} selected={period === p.value} showSelectedOverlay onPress={() => setPeriod(p.value)}>
+                <Chip key={p.value} selected={period === p.value} onPress={() => setPeriod(p.value)}>
                   {t(p.label)}
                 </Chip>
               ))}
             </ChipRow>
+            {period === 'custom' && (
+              <View style={styles.range}>
+                <Button mode="outlined" icon="calendar" contentStyle={styles.date} accessibilityLabel={`${t('transaction.from')} ${f.day(custom.from)}`} onPress={() => setPicking('from')}>
+                  {f.day(custom.from)}
+                </Button>
+                <Text>–</Text>
+                <Button mode="outlined" icon="calendar" contentStyle={styles.date} accessibilityLabel={`${t('transaction.to')} ${f.day(custom.to)}`} onPress={() => setPicking('to')}>
+                  {f.day(custom.to)}
+                </Button>
+              </View>
+            )}
+            {tags.length > 0 && (
+              <ChipRow>
+                {tags.map((tag) => (
+                  <Chip key={tag} selected={text === tag} onPress={() => setText(text === tag ? '' : tag)}>
+                    {tag}
+                  </Chip>
+                ))}
+              </ChipRow>
+            )}
             <ChipRow>
               {TYPES.map((ty) => (
-                <Chip key={ty.value} selected={types.includes(ty.value)} showSelectedOverlay onPress={() => setTypes(toggle(types, ty.value))}>
+                <Chip key={ty.value} selected={types.includes(ty.value)} onPress={() => setTypes(toggle(types, ty.value))}>
                   {t(ty.label)}
                 </Chip>
               ))}
@@ -122,7 +154,7 @@ export default function SearchScreen() {
                 <Chip
                   key={c.id}
                   selected={categoryIds.includes(c.id)}
-                  showSelectedOverlay
+                 
                   onPress={() => setCategoryIds(toggle(categoryIds, c.id))}
                 >
                   {name(c.id, c.name)}
@@ -140,7 +172,7 @@ export default function SearchScreen() {
                 {totals.expense > 0 && <Text style={{ color: theme.colors.onSurface }}> · −{f.money(totals.expense)}</Text>}
                 {totals.income > 0 && <Text style={{ color: colors.income }}> · +{f.money(totals.income)}</Text>}
               </Text>
-              <Button icon="download" compact onPress={exportResults} loading={exporting} disabled={exporting || results.length === 0}>
+              <Button icon="download" compact contentStyle={styles.date} onPress={exportResults} loading={exporting} disabled={exporting || results.length === 0}>
                 CSV
               </Button>
             </View>
@@ -160,6 +192,16 @@ export default function SearchScreen() {
           </CardRow>
         )}
       />
+      <DatePickerDialog
+        visible={picking !== null}
+        value={custom[picking ?? 'from']}
+        onDismiss={() => setPicking(null)}
+        onChange={(iso) => {
+          // Keep the range the right way round.
+          setCustom((c) => (picking === 'from' ? { from: iso, to: iso > c.to ? iso : c.to } : { from: iso < c.from ? iso : c.from, to: iso }));
+          setPicking(null);
+        }}
+      />
     </View>
   );
 }
@@ -178,6 +220,8 @@ const styles = StyleSheet.create({
   more: { padding: 16, textAlign: 'center' },
   filters: { padding: 16, gap: 12 },
   chips: { gap: 8 },
+  range: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  date: { height: 44 },
   amounts: { flexDirection: 'row', gap: 12 },
   amount: { flex: 1 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

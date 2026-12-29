@@ -194,7 +194,7 @@ describeIf('sync against local Supabase', () => {
     // Own user, so the profit row doesn't show up in other tests' lists.
     const saver = await signUpUser();
     const [phoneA, phoneB, user] = [await device(saver), await device(saver), saver];
-    const dps = createAccount(phoneA.db, user.userId, { name: 'DPS', initialBalance: 0 as Poisha, icon: 'piggy-bank', color: '#000', savings: true });
+    const dps = createAccount(phoneA.db, user.userId, { name: 'DPS', initialBalance: 0 as Poisha, icon: 'piggy-bank', color: '#000', savings: true, targetAmount: 5000000 as Poisha, targetDate: '2027-06-01' });
     saveTransaction(phoneA.db, user.userId, {
       type: 'income', amount: 9900 as Poisha, accountId: dps.id,
       categoryId: defaultRowId(user.userId, 'category', 'salary'), note: 'profit', occurredOn: '2025-03-10',
@@ -202,6 +202,7 @@ describeIf('sync against local Supabase', () => {
     await sync(phoneA);
     await sync(phoneB);
     expect(listAccountsWithBalance(phoneB.db, 'savings').map((a) => [a.name, a.balance])).toEqual([['DPS', 9900]]);
+    expect(listAccountsWithBalance(phoneB.db, 'savings')[0]).toMatchObject({ targetAmount: 5000000, targetDate: '2027-06-01' });
     expect(monthTotals(phoneB.db, '2025-03').income).toBe(0);
   });
 

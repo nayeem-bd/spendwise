@@ -1,9 +1,10 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { FAB, List, SegmentedButtons } from 'react-native-paper';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { List } from 'react-native-paper';
 
+import { AddRow } from '@/components/AddRow';
+import { SegmentedButtons } from '@/components/Controls';
 import { IconBadge } from '@/components/IconBadge';
 import { CardRow } from '@/components/Section';
 import { useT } from '@/i18n/i18n';
@@ -20,7 +21,6 @@ export default function CategoriesScreen() {
   const user = useUser();
   const name = useDisplayName();
   const items = useLocalQuery((db) => listCategories(db, type, user.id), ['categories'], [type]);
-  const insets = useSafeAreaInsets();
 
   return (
     <View style={styles.container}>
@@ -40,7 +40,7 @@ export default function CategoriesScreen() {
         data={items}
         keyExtractor={(c) => c.id}
         renderItem={({ item, index }) => (
-          <CardRow index={index} count={items.length}>
+          <CardRow index={index} count={items.length + 1}>
             <List.Item
               title={name(item.id, item.name)}
               left={() => <View style={styles.icon}><IconBadge icon={item.icon} color={item.color} /></View>}
@@ -49,13 +49,12 @@ export default function CategoriesScreen() {
             />
           </CardRow>
         )}
+        ListFooterComponent={
+          <CardRow index={items.length} count={items.length + 1}>
+            <AddRow title={t('category.new')} onPress={() => router.push({ pathname: '/categories/[id]', params: { id: 'new', type } })} />
+          </CardRow>
+        }
         contentContainerStyle={[page.list, styles.list]}
-      />
-      <FAB
-        icon="plus"
-        label={t('category.new')}
-        style={[styles.fab, { bottom: 16 + insets.bottom }]}
-        onPress={() => router.push({ pathname: '/categories/[id]', params: { id: 'new', type } })}
       />
     </View>
   );
@@ -65,6 +64,5 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   segment: { margin: 16 },
   icon: { marginLeft: 16, justifyContent: 'center' },
-  list: { paddingBottom: 112 },
-  fab: { position: 'absolute', right: 16 },
+  list: { paddingBottom: 32 },
 });

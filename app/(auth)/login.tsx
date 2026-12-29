@@ -8,8 +8,12 @@ export default function LoginScreen() {
     <AuthForm
       title={t('auth.loginTitle')}
       submitLabel={t('auth.login')}
+      password="current"
       onSubmit={signIn}
-      footer={{ text: t('auth.newHere'), linkLabel: t('auth.createAccount'), href: '/signup' }}
+      links={[
+        { linkLabel: t('auth.forgot'), href: '/forgot' },
+        { text: t('auth.newHere'), linkLabel: t('auth.createAccount'), href: '/signup' },
+      ]}
     />
   );
 }

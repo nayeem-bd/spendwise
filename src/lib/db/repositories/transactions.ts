@@ -9,8 +9,8 @@ import { newId } from '../id';
 import { accounts, categories, recurringRules, transactions, type Transaction } from '../schema';
 import type { LocalDb } from '../types';
 import { patchRow, softDeleteRow, upsertRow } from '../write';
-import { carryoverCategoryId, carryoverCategoryIds, touchesHidden, touchesLoan, touchesSavings } from './accounts';
-import { deleteAttachmentsOf } from './attachments';
+import { touchesHidden, touchesLoan, touchesSavings } from './accounts';
+import { deleteAttachmentsOf, restoreAttachments } from './attachments';
 import { ValidationError } from './validate';
 
 type Common = {
@@ -80,9 +80,25 @@ export function saveSpentLoan(db: LocalDb, userId: string, input: Common & { cat
   });
 }
 
-export function deleteTransaction(db: LocalDb, id: string): void {
+/**
+ * One payment split over several categories: a normal transaction per part, so
+ * budgets, reports and sync need nothing special. Returns them in order.
+ */
+export function saveSplit(db: LocalDb, userId: string, input: EntryInput, parts: { categoryId: string; amount: Poisha }[]): Transaction[] {
+  return db.transaction((tx) => parts.map((part) => saveTransaction(tx, userId, { ...input, ...part })));
+}
+
+/** Soft-deletes the transaction and its photos. Call the returned function to undo. */
+export function deleteTransaction(db: LocalDb, id: string): () => void {
+  const row = getTransaction(db, id);
   softDeleteRow(db, transactions, id);
-  deleteAttachmentsOf(db, id);
+  const photos = deleteAttachmentsOf(db, id);
+  return () => {
+    if (!row || row.deletedAt) return;
+    const { createdAt: _c, updatedAt: _u, deletedAt: _d, serverSeq: _s, ...fields } = row;
+    upsertRow(db, transactions, fields);
+    restoreAttachments(db, photos);
+  };
 }
 
 export function getTransaction(db: LocalDb, id: string): Transaction | undefined {
@@ -130,6 +146,8 @@ function selectPage(db: LocalDb, where: SQL | undefined, limit: number, after?: 
     .all();
 }
 
+const onAccount = (id: string) => or(eq(transactions.accountId, id), eq(transactions.toAccountId, id))!;
+
 export type ListOptions = {
   month?: string; // 'YYYY-MM'
   limit?: number;
@@ -151,7 +169,7 @@ export function listTransactions(db: LocalDb, options: ListOptions = {}): Transa
     and(
       range ? between(transactions.occurredOn, range.start, range.end) : undefined,
       { main: not(touchesHidden), savings: touchesSavings, loans: touchesLoan, all: undefined }[scope],
-      accountId ? or(eq(transactions.accountId, accountId), eq(transactions.toAccountId, accountId)) : undefined,
+      accountId ? onAccount(accountId) : undefined,
     ),
     limit,
   );
@@ -164,6 +182,10 @@ export type TransactionFilter = {
   categoryIds?: string[];
   from?: string; // 'YYYY-MM-DD', inclusive
   to?: string;
+  /** Only rows from or to this account. */
+  accountId?: string;
+  /** 'main': leave out savings and loans, like the totals on Home. */
+  scope?: 'main';
   minAmount?: Poisha;
   maxAmount?: Poisha;
 };
@@ -181,6 +203,8 @@ function searchWhere(filter: TransactionFilter): SQL | undefined {
   }
   if (filter.types?.length) conditions.push(inArray(transactions.type, filter.types));
   if (filter.categoryIds?.length) conditions.push(inArray(transactions.categoryId, filter.categoryIds));
+  if (filter.accountId) conditions.push(onAccount(filter.accountId));
+  if (filter.scope === 'main') conditions.push(not(touchesHidden));
   if (filter.from) conditions.push(gte(transactions.occurredOn, filter.from));
   if (filter.to) conditions.push(lte(transactions.occurredOn, filter.to));
   if (filter.minAmount !== undefined) conditions.push(gte(transactions.amount, filter.minAmount));
@@ -193,28 +217,24 @@ export function searchTransactions(db: LocalDb, filter: TransactionFilter, limit
   return selectList(db, searchWhere(filter), limit);
 }
 
-/** Count, income and expense of every match (transfers and carried-over balances aren't income or expense). */
+/** Count, income and expense of every match (transfers aren't income or expense). */
 export function searchTotals(db: LocalDb, filter: TransactionFilter): { count: number; income: Poisha; expense: Poisha } {
-  const isCarried = sql<number>`coalesce(${inArray(transactions.categoryId, carryoverCategoryIds(db))}, 0)`;
   const rows = db
-    .select({ type: transactions.type, isCarried, n: count(), total: sum(transactions.amount).mapWith(Number) })
+    .select({ type: transactions.type, n: count(), total: sum(transactions.amount).mapWith(Number) })
     .from(transactions)
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
     .leftJoin(accounts, eq(accounts.id, transactions.accountId))
     .leftJoin(toAccounts, eq(toAccounts.id, transactions.toAccountId))
     .where(and(isNull(transactions.deletedAt), searchWhere(filter)))
-    .groupBy(transactions.type, isCarried)
+    .groupBy(transactions.type)
     .all();
-  const total = (type: 'income' | 'expense') => (rows.find((r) => r.type === type && !r.isCarried)?.total ?? 0) as Poisha;
+  const total = (type: 'income' | 'expense') => (rows.find((r) => r.type === type)?.total ?? 0) as Poisha;
   return { count: rows.reduce((n, r) => n + r.n, 0), income: total('income'), expense: total('expense') };
 }
 
-/** Money carried over from last month: already counted as income when it came in. */
-const isCarried = (t: TransactionListItem) => t.type === 'income' && t.categoryId === carryoverCategoryId(t.userId);
-
 export type DaySection = { day: string; net: Poisha; data: TransactionListItem[] };
 
-/** Groups a newest-first list into days, with each day's income minus expense (transfers and carried-over balances don't count). */
+/** Groups a newest-first list into days, with each day's income minus expense (transfers don't count). */
 export function groupByDay(items: readonly TransactionListItem[]): DaySection[] {
   const sections: DaySection[] = [];
   for (const item of items) {
@@ -224,7 +244,7 @@ export function groupByDay(items: readonly TransactionListItem[]): DaySection[] 
       sections.push(section);
     }
     section.data.push(item);
-    const signed = item.type === 'income' && !isCarried(item) ? item.amount : item.type === 'expense' ? -item.amount : 0;
+    const signed = item.type === 'income' ? item.amount : item.type === 'expense' ? -item.amount : 0;
     section.net = (section.net + signed) as Poisha;
   }
   return sections;

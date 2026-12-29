@@ -14,7 +14,7 @@ export class SyncError extends Error {
   }
 }
 
-const isNetworkError = (message: string) => /fetch|network|timed? ?out|load failed/i.test(message);
+export const isNetworkError = (message: string) => /fetch|network|timed? ?out|load failed/i.test(message);
 
 function fail(error: { message: string }): never {
   throw new SyncError(error.message, isNetworkError(error.message));

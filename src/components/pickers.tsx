@@ -1,8 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from 'react-native-paper';
 
-import { useT } from '@/i18n/i18n';
-import { useFormat } from '@/i18n/useFormat';
+import { useT, type StringKey } from '@/i18n/i18n';
 
 import { IconBadge } from './IconBadge';
 
@@ -37,11 +36,10 @@ function Selectable({ label, selected, onPress, children }: { label: string; sel
 
 export function IconPicker({ icons, value, color, onChange }: { icons: string[]; value: string; color: string; onChange: (icon: string) => void }) {
   const { t } = useT();
-  const f = useFormat();
   return (
     <View style={styles.grid}>
-      {icons.map((icon, i) => (
-        <Selectable key={icon} label={`${t('common.icon')} ${f.num(i + 1)}`} selected={icon === value} onPress={() => onChange(icon)}>
+      {icons.map((icon) => (
+        <Selectable key={icon} label={t(`icon.${icon}` as StringKey)} selected={icon === value} onPress={() => onChange(icon)}>
           <IconBadge icon={icon} color={icon === value ? color : '#9E9E9E'} size={36} />
         </Selectable>
       ))}
@@ -51,11 +49,10 @@ export function IconPicker({ icons, value, color, onChange }: { icons: string[];
 
 export function ColorPicker({ value, onChange }: { value: string; onChange: (color: string) => void }) {
   const { t } = useT();
-  const f = useFormat();
   return (
     <View style={styles.grid}>
-      {COLORS.map((color, i) => (
-        <Selectable key={color} label={`${t('common.colour')} ${f.num(i + 1)}`} selected={color === value} onPress={() => onChange(color)}>
+      {COLORS.map((color) => (
+        <Selectable key={color} label={t(`color.${color}` as StringKey)} selected={color === value} onPress={() => onChange(color)}>
           <View style={[styles.swatch, { backgroundColor: color }]} />
         </Selectable>
       ))}
@@ -65,7 +62,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (col
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  cell: { padding: 3, borderWidth: 2, borderRadius: 24 },
+  cell: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderRadius: 23 },
   pressed: { opacity: 0.6 },
   swatch: { width: 32, height: 32, borderRadius: 16 },
 });

@@ -1,8 +1,8 @@
 import { StyleSheet, useWindowDimensions } from 'react-native';
 
 /**
- * Window size classes: phone, tablet / small window, desktop. Material 3 starts `expanded` at 840, but the
- * sidebar takes 360 px, so two columns only fit from 960. That also keeps landscape phones on one column.
+ * Window size classes: phone, tablet / small window, desktop. Material 3 starts `expanded` at 840, but two
+ * columns next to the 220 px sidebar only get comfortable from 960. That also keeps landscape phones on one column.
  */
 export type WindowClass = 'compact' | 'medium' | 'expanded';
 

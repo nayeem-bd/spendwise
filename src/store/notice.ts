@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 
-/** One-line app-wide message (e.g. a budget alert), shown in a snackbar. */
-export const useNoticeStore = create<{ message: string | null }>(() => ({ message: null }));
+type Notice = { message: string | null; action?: { label: string; onPress: () => void } };
 
-export const showNotice = (message: string) => useNoticeStore.setState({ message });
+/** One-line app-wide message (e.g. a budget alert, or "Deleted" with Undo), shown in a snackbar. */
+export const useNoticeStore = create<Notice>(() => ({ message: null }));
+
+export const showNotice = (message: string, action?: Notice['action']) => useNoticeStore.setState({ message, action });

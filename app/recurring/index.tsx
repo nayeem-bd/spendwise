@@ -4,6 +4,7 @@ import { List, Text, useTheme } from 'react-native-paper';
 
 import { FREQUENCY_KEY } from '@/components/frequency';
 import { IconBadge } from '@/components/IconBadge';
+import { UpcomingBills } from '@/components/UpcomingBills';
 import { useT } from '@/i18n/i18n';
 import { useDisplayName } from '@/i18n/names';
 import { useFormat } from '@/i18n/useFormat';
@@ -29,6 +30,7 @@ export default function RecurringListScreen() {
         data={rules}
         contentContainerStyle={[page.list, styles.list]}
         keyExtractor={(r) => r.id}
+        ListHeaderComponent={rules.length > 0 ? <UpcomingHeader /> : null}
         ListEmptyComponent={
           <EmptyState icon="repeat" text={t('recurring.empty')} />
         }
@@ -73,10 +75,25 @@ export default function RecurringListScreen() {
   );
 }
 
+function UpcomingHeader() {
+  const { t } = useT();
+  const theme = useTheme();
+  return (
+    <>
+      <UpcomingBills style={styles.upcoming} />
+      <Text variant="labelLarge" style={[styles.title, { color: theme.colors.onSurfaceVariant }]}>
+        {t('recurring.title')}
+      </Text>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
   icon: { marginLeft: 16, justifyContent: 'center' },
   amount: { alignSelf: 'center', fontVariant: ['tabular-nums'], fontWeight: '500' },
+  upcoming: { marginTop: 0 },
+  title: { paddingHorizontal: 28, paddingTop: 20, paddingBottom: 8 },
   paused: { opacity: 0.55 },
   list: { paddingTop: 16, paddingBottom: 32 },
 });

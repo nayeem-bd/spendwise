@@ -1,8 +1,11 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, SegmentedButtons, Switch, Text, TextInput, useTheme } from 'react-native-paper';
+import { ScrollView, StyleSheet } from 'react-native';
+import { Button, Text, TextInput, useTheme } from 'react-native-paper';
+import { SegmentedButtons } from '@/components/Controls';
 
+import { SwitchRow } from '@/components/SwitchRow';
+import { FormError } from '@/components/FormError';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FREQUENCY_KEY } from '@/components/frequency';
 import { translate, translateError, useT } from '@/i18n/i18n';
@@ -77,12 +80,9 @@ export default function RecurringEditScreen() {
         onValueChange={(v) => setFrequency(v as Frequency)}
         buttons={FREQUENCIES.map((freq) => ({ value: freq, label: t(FREQUENCY_KEY[freq]) }))}
       />
-      <View style={styles.switchRow}>
-        <Text variant="bodyLarge">{t('recurring.active')}</Text>
-        <Switch value={active} onValueChange={setActive} />
-      </View>
+      <SwitchRow title={t('recurring.active')} value={active} onChange={setActive} style={styles.switchRow} />
       <Text variant="bodySmall">{t('recurring.changesHint')}</Text>
-      {error && <HelperText type="error">{error}</HelperText>}
+      <FormError message={error} />
       <Button mode="contained" onPress={save}>
         {t('common.save')}
       </Button>
@@ -103,6 +103,6 @@ export default function RecurringEditScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 12 },
-  switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  switchRow: { paddingHorizontal: 0 },
   missing: { padding: 24, textAlign: 'center' },
 });

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { formatDay, formatMonth, todayISO } from '@/utils/date';
+import { formatCalendarMonth, formatDay, formatMonth, todayISO } from '@/utils/date';
 import { localDigits } from '@/utils/digits';
 import { formatBDT, formatBDTCompact, type Poisha } from '@/utils/money';
 
@@ -22,6 +22,7 @@ export function useFormat() {
       compact: (amount: Poisha) => (hidden ? MASK : formatBDTCompact(amount, { bangla })),
       day: (iso: string) => formatDay(iso, todayISO(), lang),
       month: (month: string) => formatMonth(month, lang),
+      calendarMonth: (month: string) => formatCalendarMonth(month, lang),
       num: (n: number | string) => localDigits(String(n), lang),
       /** A loan account's balance: above zero they owe you, below zero you owe them. */
       loan: (balance: Poisha) => {

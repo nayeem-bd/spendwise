@@ -8,6 +8,8 @@ import { useFormat } from '@/i18n/useFormat';
 import { moneyColors } from '@/theme';
 import type { Poisha } from '@/utils/money';
 
+import { Legend } from './Legend';
+
 const HEIGHT = 180;
 const TOP_PAD = 16;
 const BOTTOM_PAD = 20;
@@ -73,19 +75,10 @@ export function PaceChart({ current, previous, previousLabel, upToDay, budget }:
         </Svg>
       )}
       <View style={styles.legend}>
-        <Legend color={colors.expense} label={t('reports.thisMonth')} />
-        <Legend color={theme.colors.outline} label={previousLabel} />
-        {budget !== null && <Legend color={theme.colors.primary} label={t('reports.budgetPace')} dashed />}
+        <Legend line="solid" color={colors.expense} label={t('reports.thisMonth')} />
+        <Legend line="solid" color={theme.colors.outline} label={previousLabel} />
+        {budget !== null && <Legend color={theme.colors.primary} label={t('reports.budgetPace')} line="dashed" />}
       </View>
-    </View>
-  );
-}
-
-function Legend({ color, label, dashed = false }: { color: string; label: string; dashed?: boolean }) {
-  return (
-    <View style={styles.legendItem}>
-      <View style={[styles.swatch, dashed ? { borderColor: color, borderStyle: 'dashed', borderTopWidth: 2 } : { backgroundColor: color }]} />
-      <Text variant="labelMedium">{label}</Text>
     </View>
   );
 }
@@ -93,6 +86,4 @@ function Legend({ color, label, dashed = false }: { color: string; label: string
 const styles = StyleSheet.create({
   summary: { marginBottom: 8 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginTop: 4 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  swatch: { width: 14, height: 3, borderRadius: 2 },
 });

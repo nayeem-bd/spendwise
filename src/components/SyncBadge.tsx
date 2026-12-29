@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { Button, Dialog, HelperText, Portal, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Dialog, Portal, Text, TextInput, useTheme } from 'react-native-paper';
 
+import { FormError } from './FormError';
 import { translateError, translate, useT, type StringKey } from '@/i18n/i18n';
 import { useFormat } from '@/i18n/useFormat';
 import { reauthenticate } from '@/lib/auth/auth';
@@ -124,7 +125,7 @@ function ReauthDialog({ visible, onDismiss }: { visible: boolean; onDismiss: () 
         <Dialog.Content style={styles.dialog}>
           <Text>{t('sync.reauthMessage')}</Text>
           <TextInput label={t('auth.password')} mode="outlined" secureTextEntry value={password} onChangeText={setPassword} onSubmitEditing={submit} />
-          {error && <HelperText type="error">{error}</HelperText>}
+          <FormError message={error} />
         </Dialog.Content>
         <Dialog.Actions>
           <Button onPress={onDismiss}>{t('common.cancel')}</Button>

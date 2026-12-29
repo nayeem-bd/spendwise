@@ -7,10 +7,10 @@ import type { MonthTotals as Totals } from '@/lib/db/repositories/summary';
 import { moneyColors } from '@/theme';
 
 /**
- * Income, expense and balance tiles for a month. `dense` for the top of lists;
+ * Income, expense and what is left of them for a month (not a wallet balance). `dense` for the top of lists;
  * `onCard` when they sit inside a Section card rather than on the background.
  */
-export function MonthTotals({ totals, dense = false, onCard = false }: { totals: Totals; dense?: boolean; onCard?: boolean }) {
+export function MonthTotals({ totals, dense = false, onCard = false, balanceLabel }: { totals: Totals; dense?: boolean; onCard?: boolean; balanceLabel?: string }) {
   const theme = useTheme();
   const { t } = useT();
   const f = useFormat();
@@ -21,10 +21,10 @@ export function MonthTotals({ totals, dense = false, onCard = false }: { totals:
   const fontSize = longest > 11 ? 12 : dense || longest > 9 ? 14 : 16;
   return (
     <View style={[styles.row, dense && styles.denseRow]}>
-      <Total label={t('type.income')} value={f.money(totals.income)} color={colors.income} dense={dense} fontSize={fontSize} tile={tile} caption={totals.carried > 0 ? t('home.carried', { amount: f.money(totals.carried) }) : undefined} />
+      <Total label={t('type.income')} value={f.money(totals.income)} color={colors.income} dense={dense} fontSize={fontSize} tile={tile} />
       <Total label={t('type.expense')} value={f.money(totals.expense)} color={theme.colors.onSurface} dense={dense} fontSize={fontSize} tile={tile} />
       <Total
-        label={t('home.balance')}
+        label={balanceLabel ?? t('home.leftThisMonth')}
         value={f.money(totals.balance)}
         color={totals.balance < 0 ? colors.expense : theme.colors.onSurface}
         dense={dense}

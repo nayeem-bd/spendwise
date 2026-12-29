@@ -1,78 +1,85 @@
 import { router, Stack } from 'expo-router';
-import { FlatList, StyleSheet, View } from 'react-native';
-import { FAB, List, Text, useTheme } from 'react-native-paper';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text, useTheme } from 'react-native-paper';
 
-import { IconBadge } from '@/components/IconBadge';
-import { CardRow } from '@/components/Section';
-import { listAccountsWithBalance } from '@/lib/db/repositories/accounts';
-import { useLocalQuery } from '@/lib/db/useLocalQuery';
+import { AccountRow } from '@/components/AccountRow';
+import { AddRow } from '@/components/AddRow';
+import { EmptyState } from '@/components/EmptyState';
+import { JoinSharedAccount } from '@/components/JoinSharedAccount';
+import { page } from '@/components/layout';
+import { Section } from '@/components/Section';
 import { useT } from '@/i18n/i18n';
-import { useDisplayName } from '@/i18n/names';
 import { useFormat } from '@/i18n/useFormat';
 import { useUser } from '@/lib/auth/store';
-import { sharingSummary } from '@/lib/db/repositories/sharing';
+import { listAccountsWithBalance, netWorth, type AccountWithBalance } from '@/lib/db/repositories/accounts';
+import { useLocalQuery } from '@/lib/db/useLocalQuery';
 import { addPoisha } from '@/utils/money';
-import { page } from '@/components/layout';
 
+const create = (params: Record<string, string> = {}) => router.push({ pathname: '/accounts/edit', params: { id: 'new', ...params } });
+
+/** All your money in one place: wallets, savings and loans, with what they add up to. */
 export default function AccountsScreen() {
-  const accounts = useLocalQuery((db) => listAccountsWithBalance(db, 'regular'), ['accounts', 'transactions']);
   const { t } = useT();
   const f = useFormat();
-  const name = useDisplayName();
   const user = useUser();
-  const shared = useLocalQuery(sharingSummary, ['account_members']);
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
+  const tables = ['accounts', 'transactions'] as const;
+  const wallets = useLocalQuery((db) => listAccountsWithBalance(db, 'regular'), tables);
+  // A loan from your own savings is listed once, under Loans.
+  const savings = useLocalQuery((db) => listAccountsWithBalance(db, 'savings').filter((a) => !a.loan), tables);
+  const loans = useLocalQuery((db) => listAccountsWithBalance(db, 'loans'), tables);
+  const worth = useLocalQuery((db) => netWorth(db, user.id), tables);
   // Your money: accounts others shared with you count in their total, not yours.
-  const total = addPoisha(...accounts.filter((a) => a.userId === user.id).map((a) => a.balance));
+  const total = (list: AccountWithBalance[]) => f.money(addPoisha(...list.filter((a) => a.userId === user.id).map((a) => a.balance)));
+  const sum = (list: AccountWithBalance[]) => (
+    <Text variant="labelLarge" style={[styles.number, { color: theme.colors.onSurfaceVariant }]}>
+      {total(list)}
+    </Text>
+  );
 
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={[page.list, styles.content]}>
       <Stack.Screen options={{ title: t('settings.accounts') }} />
-      <FlatList
-        data={accounts}
-        keyExtractor={(a) => a.id}
-        ListHeaderComponent={
-          <View style={styles.total}>
-            <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
-              {t('account.totalBalance')}
-            </Text>
-            <Text variant="headlineMedium" style={styles.totalAmount}>
-              {f.money(total)}
-            </Text>
-          </View>
-        }
-        renderItem={({ item, index }) => (
-          <CardRow index={index} count={accounts.length}>
-            <List.Item
-              title={name(item.id, item.name)}
-              description={
-                item.userId !== user.id
-                  ? t('sharing.sharedBy', { email: shared.get(item.id)?.ownerEmail ?? '' })
-                  : shared.has(item.id)
-                    ? t('sharing.shared')
-                    : undefined
-              }
-              left={() => <View style={styles.icon}><IconBadge icon={item.icon} color={item.color} /></View>}
-              right={() => <Text style={styles.balance}>{f.money(item.balance)}</Text>}
-              onPress={() => router.push({ pathname: '/accounts/[id]', params: { id: item.id } })}
-            />
-          </CardRow>
-        )}
-        contentContainerStyle={[page.list, styles.list]}
-      />
-      <FAB icon="plus" label={t('account.new')} style={[styles.fab, { bottom: 16 + insets.bottom }]} onPress={() => router.push({ pathname: '/accounts/[id]', params: { id: 'new' } })} />
-    </View>
+      <View style={styles.total}>
+        <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
+          {t('account.netWorth')}
+        </Text>
+        <Text variant="headlineMedium" style={[styles.number, styles.bold]}>
+          {f.money(worth)}
+        </Text>
+        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+          {t('account.netWorthHint')}
+        </Text>
+      </View>
+      <Section title={t('account.wallets')} action={sum(wallets)} separators>
+        {wallets.map((a) => (
+          <AccountRow key={a.id} account={a} />
+        ))}
+        <AddRow title={t('account.new')} onPress={() => create()} />
+        <JoinSharedAccount />
+      </Section>
+      <Section title={t('savings.title')} action={sum(savings)} separators>
+        {savings.length === 0 && <EmptyState icon="piggy-bank-outline" text={t('savings.empty')} />}
+        {savings.map((a) => (
+          <AccountRow key={a.id} account={a} />
+        ))}
+        <AddRow title={t('savings.newAccount')} onPress={() => create({ savings: '1' })} />
+      </Section>
+      <Section title={t('loans.title')} action={sum(loans)} separators>
+        {loans.length === 0 && <EmptyState icon="handshake-outline" text={t('loans.empty')} />}
+        {loans.map((a) => (
+          <AccountRow key={a.id} account={a} />
+        ))}
+        <AddRow title={t('loans.newPerson')} onPress={() => create({ loan: '1' })} />
+        <AddRow title={t('savings.newLoan')} description={t('savings.newLoanHint')} onPress={() => create({ savings: '1', loan: '1' })} />
+      </Section>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  total: { paddingHorizontal: 28, paddingTop: 16, paddingBottom: 16, gap: 4 },
-  totalAmount: { fontWeight: '600', fontVariant: ['tabular-nums'] },
-  icon: { marginLeft: 16, justifyContent: 'center' },
-  balance: { alignSelf: 'center', fontVariant: ['tabular-nums'] },
-  list: { paddingBottom: 112 },
-  fab: { position: 'absolute', right: 16 },
+  content: { paddingBottom: 32 },
+  total: { paddingHorizontal: 28, paddingTop: 16, gap: 4 },
+  number: { fontVariant: ['tabular-nums'] },
+  bold: { fontWeight: '600' },
 });

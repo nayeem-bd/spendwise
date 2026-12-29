@@ -19,6 +19,10 @@ const secureStorage: SupportedStorage = {
   removeItem: (key) => SecureStore.deleteItemAsync(key),
 };
 
+/** What an emailed link said, read before the client strips it from the address: a password reset, or a link that no longer works. */
+const hash = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.hash : '';
+export const openedLink = /type=recovery/.test(hash) ? 'recovery' : /error_code=/.test(hash) ? 'expired' : null;
+
 const REQUEST_TIMEOUT_MS = 20_000;
 
 /**

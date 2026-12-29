@@ -60,7 +60,7 @@ function Migrate({ db, onRetry, onReset, children }: { db: Db; onRetry: () => vo
 const describe = (error: Error) =>
   error instanceof DatabaseLockedError
     ? translate('error.lockedTab')
-    : `Database error: ${error.message}${error.cause instanceof Error ? `\n${error.cause.message}` : ''}`;
+    : `${translate('error.database')}\n\n${error.message}${error.cause instanceof Error ? `\n${error.cause.message}` : ''}`;
 
 function Loading() {
   return (

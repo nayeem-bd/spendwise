@@ -1,9 +1,10 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
-import { Button, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Text, TextInput, useTheme } from 'react-native-paper';
 
 import { CategoryGrid } from '@/components/CategoryGrid';
+import { FormError } from '@/components/FormError';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useUser } from '@/lib/auth/store';
 import { getDb } from '@/lib/db/client';
@@ -94,10 +95,11 @@ export default function BudgetEditScreen() {
         value={amountText}
         onChangeText={setAmountText}
         keyboardType="decimal-pad"
+        error={error === translate('error.Enter a budget above ৳0')}
         placeholder={t('budget.placeholder')}
         autoFocus={!isNew}
       />
-      {error && <HelperText type="error">{error}</HelperText>}
+      <FormError message={error} />
       <Button mode="contained" onPress={save}>
         {t('common.save')}
       </Button>

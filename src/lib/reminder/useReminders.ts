@@ -13,7 +13,7 @@ export function useReminders(signedIn: boolean): void {
     void refreshReminders();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const offTables = onTablesChanged((tables) => {
-      if (!tables.has('transactions')) return;
+      if (!tables.has('transactions') && !tables.has('recurring_rules')) return;
       clearTimeout(timer);
       timer = setTimeout(() => void refreshReminders(), 1000); // logging today cancels today's reminder
     });

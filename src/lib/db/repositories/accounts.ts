@@ -1,15 +1,14 @@
-import { and, asc, count, eq, getTableColumns, isNull, lte, not, notInArray, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, isNull, lte, not, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 
-import type { Poisha } from '@/utils/money';
+import { addPoisha, type Poisha } from '@/utils/money';
 
-import { defaultRowId } from '../defaults';
 import { newId } from '../id';
 import { accounts, transactions, type Account } from '../schema';
 import type { LocalDb } from '../types';
 import { patchRow, softDeleteRow, upsertRow } from '../write';
 import { requireName, ValidationError } from './validate';
 
-export type AccountInput = { name: string; initialBalance: Poisha; icon: string; color: string; savings?: boolean; loan?: boolean };
+export type AccountInput = { name: string; initialBalance: Poisha; icon: string; color: string; savings?: boolean; loan?: boolean; targetAmount?: Poisha | null; targetDate?: string | null };
 export type AccountWithBalance = Account & { balance: Poisha };
 
 const notDeleted = isNull(accounts.deletedAt);
@@ -50,16 +49,6 @@ export function listAccounts(db: LocalDb): Account[] {
 }
 
 /**
- * The owner's "Carryover" income category. Its rows only move a balance into a
- * month's totals, so wallet balances skip them (they'd count the money twice).
- */
-export const carryoverCategoryId = (userId: string) => defaultRowId(userId, 'category', 'carryover');
-
-/** Every carryover category on this device. Carryover rows on an account are written by its owner, so the owners' ids cover them. */
-export const carryoverCategoryIds = (db: LocalDb) =>
-  db.selectDistinct({ userId: accounts.userId }).from(accounts).all().map((o) => carryoverCategoryId(o.userId));
-
-/**
  * Balances are computed from transactions, never stored. `kind` picks regular, savings or loan accounts.
  * `asOf` ('YYYY-MM-DD') gives the balance at the end of that day.
  */
@@ -77,7 +66,6 @@ export function listAccountsWithBalance(db: LocalDb, kind: AccountKind, asOf?: s
       and(
         isNull(transactions.deletedAt),
         asOf ? lte(transactions.occurredOn, asOf) : undefined,
-        or(isNull(transactions.categoryId), notInArray(transactions.categoryId, carryoverCategoryIds(db))),
         sql`(${transactions.accountId} = ${accounts.id} or ${transactions.toAccountId} = ${accounts.id})`,
       ),
     )
@@ -86,6 +74,15 @@ export function listAccountsWithBalance(db: LocalDb, kind: AccountKind, asOf?: s
     .orderBy(asc(accounts.createdAt), asc(accounts.name))
     .all() as AccountWithBalance[];
 }
+
+/** Your money across everything: wallets + savings + what people owe you − what you owe. A loan from your own savings moves money inside it, so it counts too. */
+export const netWorth = (db: LocalDb, userId: string): Poisha =>
+  addPoisha(
+    ...(['regular', 'savings', 'loans'] as const)
+      .flatMap((kind) => listAccountsWithBalance(db, kind).filter((a) => kind !== 'savings' || !a.loan)) // savings loans are in both lists
+      .filter((a) => a.userId === userId)
+      .map((a) => a.balance),
+  );
 
 /** The loans you still have to pay back. One shared with you is its owner's to settle. */
 export const owedLoans = (loans: AccountWithBalance[], userId: string) => loans.filter((a) => a.userId === userId && a.balance < 0);
@@ -105,6 +102,8 @@ export function createAccount(db: LocalDb, userId: string, input: AccountInput):
     archived: false,
     savings: input.savings ?? false,
     loan: input.loan ?? false,
+    targetAmount: input.targetAmount ?? null,
+    targetDate: input.targetDate ?? null,
   });
 }
 

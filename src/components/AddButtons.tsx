@@ -4,22 +4,28 @@ import { Button } from 'react-native-paper';
 
 import { useT } from '@/i18n/i18n';
 
-import { page } from './layout';
+import { useMonthStore } from '@/store/month';
+import { solidColors } from '@/theme';
+import { monthOf, monthRange, todayISO } from '@/utils/date';
 
-// Saturated in both themes so white labels stay readable.
-const EXPENSE = '#C62828';
-const INCOME = '#2E7D32';
+import { page } from './layout';
 
 /** The big − / + buttons that open Add Transaction. */
 export function AddButtons() {
   const { t } = useT();
-  const open = (type: 'expense' | 'income') => router.push({ pathname: '/transaction/[id]', params: { id: 'new', type } });
+  const month = useMonthStore((s) => s.month);
+  const open = (type: 'expense' | 'income') => {
+    // Looking at another month: start on its nearest day instead of saving to today.
+    const current = monthOf(todayISO());
+    const { start, end } = monthRange(month);
+    router.push({ pathname: '/transaction/[id]', params: { id: 'new', type, ...(month !== current && { date: month < current ? end : start }) } });
+  };
   return (
     <View style={[page.narrow, styles.row]}>
-      <Button mode="contained" icon="minus" buttonColor={EXPENSE} textColor="#fff" style={styles.button} contentStyle={styles.content} onPress={() => open('expense')}>
+      <Button mode="contained" icon="minus" buttonColor={solidColors.expense} textColor="#fff" style={styles.button} contentStyle={styles.content} onPress={() => open('expense')}>
         {t('type.expense')}
       </Button>
-      <Button mode="contained" icon="plus" buttonColor={INCOME} textColor="#fff" style={styles.button} contentStyle={styles.content} onPress={() => open('income')}>
+      <Button mode="contained" icon="plus" buttonColor={solidColors.income} textColor="#fff" style={styles.button} contentStyle={styles.content} onPress={() => open('income')}>
         {t('type.income')}
       </Button>
     </View>

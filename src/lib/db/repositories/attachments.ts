@@ -61,9 +61,24 @@ export function deleteAttachment(db: LocalDb, id: string): void {
   notifyChanged('attachment_files');
 }
 
-/** Soft-deletes every photo of a transaction (when the transaction is deleted). */
-export function deleteAttachmentsOf(db: LocalDb, transactionId: string): void {
-  for (const a of listAttachments(db, transactionId)) deleteAttachment(db, a.id);
+type DeletedPhoto = { row: Attachment; file: typeof attachmentFiles.$inferSelect | undefined };
+
+/** Soft-deletes every photo of a transaction (when the transaction is deleted). Returns them for undo: a photo not uploaded yet exists nowhere else. */
+export function deleteAttachmentsOf(db: LocalDb, transactionId: string): DeletedPhoto[] {
+  return listAttachments(db, transactionId).map((row) => {
+    const file = db.select().from(attachmentFiles).where(eq(attachmentFiles.attachmentId, row.id)).get();
+    deleteAttachment(db, row.id);
+    return { row, file };
+  });
+}
+
+/** Undoes deleteAttachmentsOf. */
+export function restoreAttachments(db: LocalDb, photos: DeletedPhoto[]): void {
+  for (const { row, file } of photos) {
+    if (file) db.insert(attachmentFiles).values(file).onConflictDoNothing().run();
+    const { createdAt: _c, updatedAt: _u, deletedAt: _d, serverSeq: _s, ...fields } = row;
+    upsertRow(db, attachments, fields);
+  }
 }
 
 /** Ids of photos taken on this device that still need uploading. */

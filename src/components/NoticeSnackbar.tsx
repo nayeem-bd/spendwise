@@ -3,9 +3,9 @@ import { Snackbar } from 'react-native-paper';
 import { useNoticeStore } from '@/store/notice';
 
 export function NoticeSnackbar() {
-  const message = useNoticeStore((s) => s.message);
+  const { message, action } = useNoticeStore();
   return (
-    <Snackbar visible={message !== null} onDismiss={() => useNoticeStore.setState({ message: null })} duration={6000}>
+    <Snackbar visible={message !== null} onDismiss={() => useNoticeStore.setState({ message: null })} duration={6000} action={action}>
       {message ?? ''}
     </Snackbar>
   );

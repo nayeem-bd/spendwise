@@ -1,6 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, StyleSheet, View, type AccessibilityProps } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { List, Text, useTheme } from 'react-native-paper';
@@ -11,11 +10,11 @@ import { useFormat } from '@/i18n/useFormat';
 import { useAuthStore } from '@/lib/auth/store';
 import { getDb } from '@/lib/db/client';
 import { memberEmail } from '@/lib/db/repositories/sharing';
-import { deleteTransaction, type TransactionListItem } from '@/lib/db/repositories/transactions';
+import type { TransactionListItem } from '@/lib/db/repositories/transactions';
 import { haptic } from '@/lib/haptics';
-import { moneyColors } from '@/theme';
+import { moneyColors, solidColors } from '@/theme';
 
-import { ConfirmDialog } from './ConfirmDialog';
+import { deleteWithUndo } from './deleteWithUndo';
 import { IconBadge, type IconName } from './IconBadge';
 
 /**
@@ -26,7 +25,6 @@ export function TransactionRow({ item, showDate = false }: { item: TransactionLi
   const theme = useTheme();
   const { t } = useT();
   const myId = useAuthStore((s) => s.user?.id);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const open = () => router.push({ pathname: '/transaction/[id]', params: { id: item.id } });
   if (item.userId !== myId) return <RowContent item={item} showDate={showDate} onPress={open} />;
   // Screen readers can't swipe: offer Edit / Delete as accessibility actions too.
@@ -39,7 +37,7 @@ export function TransactionRow({ item, showDate = false }: { item: TransactionLi
         { name: 'edit', label: t('common.edit') },
         { name: 'delete', label: t('common.delete') },
       ]}
-      onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'edit' ? open() : setConfirmDelete(true))}
+      onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'edit' ? open() : deleteWithUndo(item.id))}
     />
   );
 
@@ -48,7 +46,7 @@ export function TransactionRow({ item, showDate = false }: { item: TransactionLi
       <SwipeAction
         icon="pencil"
         label={t('common.edit')}
-        color={SWIPE_EDIT}
+        color={solidColors.edit}
         onPress={() => {
           swipe.close();
           open();
@@ -57,48 +55,28 @@ export function TransactionRow({ item, showDate = false }: { item: TransactionLi
       <SwipeAction
         icon="delete"
         label={t('common.delete')}
-        color={SWIPE_DELETE}
+        color={solidColors.expense}
         onPress={() => {
           swipe.close();
-          setConfirmDelete(true);
+          deleteWithUndo(item.id);
         }}
       />
     </View>
   );
 
   return (
-    <>
-      <Swipeable
-        renderRightActions={actions}
-        friction={1.5}
-        rightThreshold={40}
-        overshootRight={false}
-        onSwipeableWillOpen={() => haptic('select')}
-        childrenContainerStyle={{ backgroundColor: theme.colors.elevation.level1 }}
-      >
-        {row}
-      </Swipeable>
-      {confirmDelete && (
-        <ConfirmDialog
-          visible
-          title={t('transaction.deleteTitle')}
-          message={t('transaction.deleteMessage')}
-          confirmLabel={t('common.delete')}
-          onConfirm={() => {
-            deleteTransaction(getDb(), item.id);
-            haptic('success');
-            setConfirmDelete(false);
-          }}
-          onDismiss={() => setConfirmDelete(false)}
-        />
-      )}
-    </>
+    <Swipeable
+      renderRightActions={actions}
+      friction={1.5}
+      rightThreshold={40}
+      overshootRight={false}
+      onSwipeableWillOpen={() => haptic('select')}
+      childrenContainerStyle={{ backgroundColor: theme.colors.elevation.level1 }}
+    >
+      {row}
+    </Swipeable>
   );
 }
-
-// Saturated in both themes so white labels stay readable (like iOS swipe actions).
-const SWIPE_EDIT = '#546E7A';
-const SWIPE_DELETE = '#C62828';
 
 function SwipeAction({ icon, label, color, onPress }: { icon: IconName; label: string; color: string; onPress: () => void }) {
   return (
