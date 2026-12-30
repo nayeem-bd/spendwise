@@ -63,13 +63,13 @@ isOneToOne: false
                   ]
                 },"accounts": {
                   Row: {
-                    "archived": boolean,"color": string | null,"created_at": string,"deleted_at": string | null,"icon": string | null,"id": string,"initial_balance": number,"loan": boolean,"name": string,"savings": boolean,"server_seq": number | null,"updated_at": string,"user_id": string
+                    "archived": boolean,"color": string | null,"created_at": string,"deleted_at": string | null,"icon": string | null,"id": string,"initial_balance": number,"loan": boolean,"name": string,"savings": boolean,"server_seq": number | null,"target_amount": number | null,"target_date": string | null,"updated_at": string,"user_id": string
                   }
                   Insert: {
-                    "archived"?: boolean,"color"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"icon"?: string | null,"id"?: string,"initial_balance"?: number,"loan"?: boolean,"name": string,"savings"?: boolean,"server_seq"?: number | null,"updated_at"?: string,"user_id": string
+                    "archived"?: boolean,"color"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"icon"?: string | null,"id"?: string,"initial_balance"?: number,"loan"?: boolean,"name": string,"savings"?: boolean,"server_seq"?: number | null,"target_amount"?: number | null,"target_date"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "archived"?: boolean,"color"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"icon"?: string | null,"id"?: string,"initial_balance"?: number,"loan"?: boolean,"name"?: string,"savings"?: boolean,"server_seq"?: number | null,"updated_at"?: string,"user_id"?: string
+                    "archived"?: boolean,"color"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"icon"?: string | null,"id"?: string,"initial_balance"?: number,"loan"?: boolean,"name"?: string,"savings"?: boolean,"server_seq"?: number | null,"target_amount"?: number | null,"target_date"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -199,6 +199,9 @@ isOneToOne: false
                            },
 "default_row_id":
 { Args: { "p_key": string,"p_user_id": string }; Returns: string
+                           },
+"delete_my_account":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "join_account":
 { Args: { "p_code": string }; Returns: string

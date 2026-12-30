@@ -1,10 +1,12 @@
 import { StyleSheet, View } from 'react-native';
-import { Button, IconButton, useTheme } from 'react-native-paper';
+import { useTheme } from 'react-native-paper';
 
 import { useT } from '@/i18n/i18n';
 import { useFormat } from '@/i18n/useFormat';
 import { useMonthStore } from '@/store/month';
 import { monthOf, todayISO } from '@/utils/date';
+
+import { Button, IconButton } from './Controls';
 
 /** ‹ Oct 2026 › in a pill. Tapping the month jumps back to the current one. */
 export function MonthSwitcher({ onCard = false }: { onCard?: boolean }) {
@@ -20,7 +22,7 @@ export function MonthSwitcher({ onCard = false }: { onCard?: boolean }) {
         onPress={isCurrent ? undefined : reset}
         // Not `disabled`: that greys out the label. Tapping the current month does nothing.
         textColor={isCurrent ? theme.colors.onSurface : theme.colors.primary}
-        contentStyle={styles.month}
+       
         labelStyle={styles.label}
         accessibilityHint={isCurrent ? undefined : t('month.goToCurrent')}
       >
@@ -34,7 +36,6 @@ export function MonthSwitcher({ onCard = false }: { onCard?: boolean }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', borderRadius: 999, marginVertical: 8 },
   // 44 px touch target (hitSlop is ignored on web, where iPhone users run the PWA).
-  chevron: { width: 44, height: 44, margin: 2 },
-  month: { height: 44 },
+  chevron: { margin: 2 },
   label: { fontSize: 17, fontWeight: '600', minWidth: 96 },
 });

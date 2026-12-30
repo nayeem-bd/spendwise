@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { Button, Dialog, HelperText, Portal, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
 
 import { translateError, translate, useT, type StringKey } from '@/i18n/i18n';
 import { useFormat } from '@/i18n/useFormat';
@@ -11,6 +11,7 @@ import { syncNow } from '@/lib/sync/syncEngine';
 
 import type { IconName } from './IconBadge';
 import { useWindowClass } from './layout';
+import { PasswordDialog } from './PasswordDialog';
 
 function describe(status: SyncStatus, pending: number): { icon: IconName; label: string; warn: boolean } {
   const n = { count: pending };
@@ -72,7 +73,19 @@ export function SyncBadge() {
           </Text>
         )}
       </Pressable>
-      <ReauthDialog visible={reauthOpen} onDismiss={() => setReauthOpen(false)} />
+      {reauthOpen && (
+        <PasswordDialog
+          title={t('sync.needsLogin')}
+          message={t('sync.reauthMessage')}
+          confirmLabel={t('auth.login')}
+          ask={{ current: true }}
+          onSubmit={async ({ current }) => {
+            await reauthenticate(current);
+            void syncNow();
+          }}
+          onDismiss={() => setReauthOpen(false)}
+        />
+      )}
       <Portal>
         <Dialog visible={errorOpen} onDismiss={() => setErrorOpen(false)}>
           <Dialog.Title>{label}</Dialog.Title>
@@ -96,49 +109,7 @@ export function SyncBadge() {
   );
 }
 
-function ReauthDialog({ visible, onDismiss }: { visible: boolean; onDismiss: () => void }) {
-  const { t } = useT();
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await reauthenticate(password);
-      setPassword('');
-      onDismiss();
-      void syncNow();
-    } catch (e) {
-      setError(translateError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Portal>
-      <Dialog visible={visible} onDismiss={onDismiss}>
-        <Dialog.Title>{t('sync.needsLogin')}</Dialog.Title>
-        <Dialog.Content style={styles.dialog}>
-          <Text>{t('sync.reauthMessage')}</Text>
-          <TextInput label={t('auth.password')} mode="outlined" secureTextEntry value={password} onChangeText={setPassword} onSubmitEditing={submit} />
-          {error && <HelperText type="error">{error}</HelperText>}
-        </Dialog.Content>
-        <Dialog.Actions>
-          <Button onPress={onDismiss}>{t('common.cancel')}</Button>
-          <Button onPress={submit} loading={busy} disabled={busy || !password}>
-            {t('auth.login')}
-          </Button>
-        </Dialog.Actions>
-      </Dialog>
-    </Portal>
-  );
-}
-
 const styles = StyleSheet.create({
   badge: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 12, minWidth: 44, minHeight: 44 },
   pressed: { opacity: 0.6 },
-  dialog: { gap: 12 },
 });

@@ -8,6 +8,8 @@ type SyncState = {
   pending: number;
   lastSyncedAt: number | null;
   error: string | null;
+  /** Downloading this account's data for the first time on this device. */
+  firstSync: boolean;
 };
 
-export const useSyncStore = create<SyncState>(() => ({ status: 'idle', pending: 0, lastSyncedAt: null, error: null }));
+export const useSyncStore = create<SyncState>(() => ({ status: 'idle', pending: 0, lastSyncedAt: null, error: null, firstSync: false }));

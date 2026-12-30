@@ -1,16 +1,18 @@
+import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Button, Chip, Dialog, List, Portal, SegmentedButtons, Switch, Text, useTheme } from 'react-native-paper';
+import { Button, Dialog, List, Portal, Text, useTheme } from 'react-native-paper';
 
 import { translateError, useT } from '@/i18n/i18n';
-import { useFormat } from '@/i18n/useFormat';
 import { setLanguage } from '@/i18n/language';
-import { JoinSharedAccount } from '@/components/JoinSharedAccount';
-import { pendingChangeCount, signOut } from '@/lib/auth/auth';
+import { Chip, SegmentedButtons } from '@/components/Controls';
+import { SwitchRow } from '@/components/SwitchRow';
+import { PasswordDialog } from '@/components/PasswordDialog';
+import { readCrashes } from '@/lib/crashLog';
+import { changePassword, deleteOwnAccount, pendingChangeCount, signOut } from '@/lib/auth/auth';
 import { useUser } from '@/lib/auth/store';
 import { getDb } from '@/lib/db/client';
-import { carryOverBalances } from '@/lib/db/repositories/carryover';
 import { listTransactions } from '@/lib/db/repositories/transactions';
 import { exportTransactions } from '@/lib/export/exportTransactions';
 import { page } from '@/components/layout';
@@ -19,7 +21,9 @@ import { canUseAppLock, setAppLock, useLockStore } from '@/lib/lock/lock';
 import { REMINDER_TIMES, remindersSupported, setReminder, useReminderStore } from '@/lib/reminder/reminder';
 import { syncNow } from '@/lib/sync/syncEngine';
 import { useMonthStore } from '@/store/month';
+import { saveMonthStart } from '@/store/monthStart';
 import { showNotice } from '@/store/notice';
+import { setQuickSave, useQuickSaveStore } from '@/store/quickSave';
 import { setThemePreference, useThemeStore, type ThemePreference } from '@/store/theme';
 
 export default function SettingsScreen() {
@@ -30,17 +34,11 @@ export default function SettingsScreen() {
   const [confirm, setConfirm] = useState<{ pending: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const month = useMonthStore((st) => st.month);
-  const fmt = useFormat();
-
-  const carryOver = () => {
-    try {
-      const count = carryOverBalances(getDb(), user.id, month);
-      showNotice(count ? t(count === 1 ? 'settings.carryoverDoneOne' : 'settings.carryoverDone', { count, month: fmt.month(month) }) : t('settings.carryoverNone'));
-    } catch (e) {
-      showNotice(translateError(e));
-    }
-  };
+  const startDay = useMonthStore((st) => st.startDay);
+  const [pickDay, setPickDay] = useState(false);
+  const [passwordFor, setPasswordFor] = useState<'change' | 'delete' | null>(null);
+  const quickSave = useQuickSaveStore((st) => st.on);
+  const [crashes] = useState(readCrashes);
   const lockEnabled = useLockStore((st) => st.enabled);
   const [lockAvailable, setLockAvailable] = useState(false);
   useEffect(() => {
@@ -48,7 +46,7 @@ export default function SettingsScreen() {
   }, []);
 
   const reminder = useReminderStore();
-  const changeReminder = async (prefs: { enabled?: boolean; minutes?: number }) => {
+  const changeReminder = async (prefs: { enabled?: boolean; bills?: boolean; minutes?: number }) => {
     try {
       await setReminder(prefs);
     } catch (e) {
@@ -106,25 +104,11 @@ export default function SettingsScreen() {
         />
         <List.Item
           title={t('settings.accounts')}
+          description={t('settings.accountsHint')}
           left={rowIcon('wallet-outline')}
           right={chevron}
           onPress={() => router.push('/accounts')}
         />
-        <List.Item
-          title={t('savings.title')}
-          description={t('savings.hint')}
-          left={rowIcon('piggy-bank-outline')}
-          right={chevron}
-          onPress={() => router.push('/savings')}
-        />
-        <List.Item
-          title={t('loans.title')}
-          description={t('loans.hint')}
-          left={rowIcon('handshake-outline')}
-          right={chevron}
-          onPress={() => router.push('/loans')}
-        />
-        <JoinSharedAccount left={rowIcon('account-multiple-plus-outline')} />
         <List.Item
           title={t('recurring.title')}
           left={rowIcon('repeat')}
@@ -132,10 +116,11 @@ export default function SettingsScreen() {
           onPress={() => router.push('/recurring')}
         />
         <List.Item
-          title={t('settings.carryover')}
-          description={t('settings.carryoverHint', { month: fmt.month(month) })}
-          left={rowIcon('calendar-arrow-right')}
-          onPress={carryOver}
+          title={t('import.title')}
+          description={t('settings.importHint')}
+          left={rowIcon('file-import-outline')}
+          right={chevron}
+          onPress={() => router.push('/import')}
         />
         <List.Item
           title={t('settings.export')}
@@ -143,6 +128,23 @@ export default function SettingsScreen() {
           left={rowIcon('file-delimited-outline')}
           onPress={exportAll}
           disabled={exporting}
+        />
+      </Section>
+      <Section title={t('settings.entry')} separators inset={ROW_ICON_INSET}>
+        <SwitchRow
+          title={t('settings.quickSave')}
+          description={t('settings.quickSaveHint')}
+          left={rowIcon('lightning-bolt-outline')}
+            value={quickSave}
+            onChange={setQuickSave}
+        />
+        <List.Item
+          title={t('settings.monthStart')}
+          description={t('settings.monthStartHint')}
+          descriptionNumberOfLines={3}
+          left={rowIcon('calendar-start')}
+          right={() => <Text style={styles.value}>{t('settings.monthStartDay', { day: startDay })}</Text>}
+          onPress={() => setPickDay(true)}
         />
       </Section>
       <Section title={t('settings.appearance')}>
@@ -170,16 +172,24 @@ export default function SettingsScreen() {
       </Section>
       {remindersSupported && (
         <Section title={t('settings.reminder')}>
-          <List.Item
+          <SwitchRow
             title={t('settings.dailyReminder')}
             description={t('settings.dailyReminderHint')}
             left={rowIcon('bell-outline')}
-            right={() => <Switch value={reminder.enabled} onValueChange={(v) => void changeReminder({ enabled: v })} />}
+            value={reminder.enabled}
+            onChange={(v) => void changeReminder({ enabled: v })}
           />
-          {reminder.enabled && (
+          <SwitchRow
+            title={t('settings.billReminder')}
+            description={t('settings.billReminderHint')}
+            left={rowIcon('calendar-clock')}
+            value={reminder.bills}
+            onChange={(v) => void changeReminder({ bills: v })}
+          />
+          {(reminder.enabled || reminder.bills) && (
             <View style={styles.chips}>
               {REMINDER_TIMES.map((m) => (
-                <Chip key={m} selected={reminder.minutes === m} showSelectedOverlay onPress={() => void changeReminder({ minutes: m })}>
+                <Chip key={m} selected={reminder.minutes === m} onPress={() => void changeReminder({ minutes: m })}>
                   {t(m < 20 * 60 ? 'settings.pmEvening' : 'settings.pmNight', { hour: m / 60 - 12 })}
                 </Chip>
               ))}
@@ -189,16 +199,29 @@ export default function SettingsScreen() {
       )}
       {lockAvailable && (
         <Section title={t('settings.security')}>
-          <List.Item
+          <SwitchRow
             title={t('settings.appLock')}
             description={t('settings.appLockHint')}
             left={rowIcon('lock-outline')}
-            right={() => <Switch value={lockEnabled} onValueChange={(v) => void toggleLock(v)} />}
+            value={lockEnabled}
+            onChange={(v) => void toggleLock(v)}
           />
         </Section>
       )}
       <Section title={t('settings.account')} separators inset={ROW_ICON_INSET}>
         <List.Item title={user.email} description={t('settings.signedIn')} left={rowIcon('account-outline')} />
+        <List.Item title={t('auth.changePassword')} left={rowIcon('key-outline')} onPress={() => setPasswordFor('change')} />
+        {crashes.length > 0 && (
+          <List.Item
+            title={t('settings.copyReport')}
+            description={t('settings.copyReportHint')}
+            left={rowIcon('bug-outline')}
+            onPress={() => {
+              void Clipboard.setStringAsync(crashes.join('\n\n'));
+              showNotice(t('settings.reportCopied'));
+            }}
+          />
+        )}
         <List.Item
           title={t('settings.signOut')}
           titleStyle={{ color: colors.error }}
@@ -207,7 +230,62 @@ export default function SettingsScreen() {
           onPress={askSignOut}
           disabled={busy}
         />
+        <List.Item
+          title={t('auth.deleteAccount')}
+          titleStyle={{ color: colors.error }}
+          left={rowIcon('account-remove-outline')}
+          onPress={() => setPasswordFor('delete')}
+        />
       </Section>
+
+      {passwordFor === 'change' && (
+        <PasswordDialog
+          title={t('auth.changePassword')}
+          confirmLabel={t('common.save')}
+          ask={{ current: true, next: true }}
+          onSubmit={async ({ current, next }) => {
+            await changePassword(current, next);
+            showNotice(t('auth.passwordChanged'));
+          }}
+          onDismiss={() => setPasswordFor(null)}
+        />
+      )}
+      {passwordFor === 'delete' && (
+        <PasswordDialog
+          title={t('auth.deleteTitle')}
+          message={t('auth.deleteMessage')}
+          confirmLabel={t('auth.deleteAccount')}
+          ask={{ current: true }}
+          destructive
+          onSubmit={({ current }) => deleteOwnAccount(current)}
+          onDismiss={() => setPasswordFor(null)}
+        />
+      )}
+      <Portal>
+        <Dialog visible={pickDay} onDismiss={() => setPickDay(false)}>
+          <Dialog.Title>{t('settings.monthStart')}</Dialog.Title>
+          <Dialog.ScrollArea style={styles.dayArea}>
+            <ScrollView contentContainerStyle={styles.days}>
+              {Array.from({ length: 28 }, (_, i) => i + 1).map((day) => (
+                <Chip
+                  key={day}
+                  selected={day === startDay}
+                  onPress={() => {
+                    saveMonthStart(day);
+                    void syncNow();
+                    setPickDay(false);
+                  }}
+                >
+                  {t('settings.monthStartDay', { day })}
+                </Chip>
+              ))}
+            </ScrollView>
+          </Dialog.ScrollArea>
+          <Dialog.Actions>
+            <Button onPress={() => setPickDay(false)}>{t('common.cancel')}</Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
 
       <Portal>
         <Dialog visible={confirm !== null} onDismiss={() => setConfirm(null)}>
@@ -236,5 +314,8 @@ const chevron = (props: { color: string; style?: StyleProp<ViewStyle> }) => <Lis
 const styles = StyleSheet.create({
   content: { paddingBottom: 32 },
   segment: { margin: 12 },
+  value: { alignSelf: 'center' },
+  dayArea: { maxHeight: 320 },
+  days: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
 });

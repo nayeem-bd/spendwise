@@ -1,13 +1,14 @@
-import { useState, type ComponentProps } from 'react';
+import { useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { Button, Dialog, HelperText, List, Portal, TextInput } from 'react-native-paper';
+import { Button, Dialog, List, Portal, TextInput } from 'react-native-paper';
 
+import { FormError } from './FormError';
 import { translateError, useT } from '@/i18n/i18n';
 import { joinWithCode } from '@/lib/sync/sharing';
 import { showNotice } from '@/store/notice';
 
-/** Settings row + dialog: join someone's shared account with an invite code. `left` overrides the row icon. */
-export function JoinSharedAccount({ left }: { left?: ComponentProps<typeof List.Item>['left'] } = {}) {
+/** Row + dialog: join someone's shared account with an invite code. */
+export function JoinSharedAccount() {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
@@ -34,7 +35,7 @@ export function JoinSharedAccount({ left }: { left?: ComponentProps<typeof List.
       <List.Item
         title={t('sharing.join')}
         description={t('sharing.joinHint')}
-        left={left ?? ((props) => <List.Icon {...props} icon="account-multiple-plus" />)}
+        left={(props) => <List.Icon {...props} icon="account-multiple-plus" />}
         onPress={() => setOpen(true)}
       />
       <Portal>
@@ -50,7 +51,7 @@ export function JoinSharedAccount({ left }: { left?: ComponentProps<typeof List.
               autoCorrect={false}
               onSubmitEditing={() => void join()}
             />
-            {error && <HelperText type="error">{error}</HelperText>}
+            <FormError message={error} />
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setOpen(false)}>{t('common.cancel')}</Button>

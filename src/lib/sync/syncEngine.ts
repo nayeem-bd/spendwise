@@ -5,15 +5,16 @@ import { AppState } from 'react-native';
 import { onTablesChanged } from '@/lib/db/changes';
 import { getDb, openDb } from '@/lib/db/client';
 import { getMeta } from '@/lib/db/meta';
-import { refreshCarryovers } from '@/lib/db/repositories/carryover';
+import { removeCarryovers } from '@/lib/db/repositories/carryover';
 import { materializeRecurring } from '@/lib/db/repositories/recurring';
 import { purgeEndedMemberships } from '@/lib/db/repositories/sharing';
-import { outbox } from '@/lib/db/schema';
+import { outbox, syncState } from '@/lib/db/schema';
 import { supabase } from '@/lib/supabase';
 import { todayISO } from '@/utils/date';
 
 import { downloadAttachment, supabaseAttachmentStore, uploadPendingAttachments } from './attachments';
 import { registerBackgroundSync, unregisterBackgroundSync } from './backgroundRegistration';
+import { syncMonthStart } from './profile';
 import { pullAll } from './pull';
 import { pushAll } from './push';
 import { useSyncStore } from './store';
@@ -52,13 +53,13 @@ function clearTimers() {
   retryTimer = debounceTimer = null;
 }
 
-/** Creates due recurring transactions and updates carried-over balances. Local only, so it runs offline too. */
+/** Creates due recurring transactions and clears leftovers of the old carry-over feature. Local only, so it runs offline too. */
 function runGenerated(forUser: string) {
   try {
     materializeRecurring(getDb(), todayISO());
-    refreshCarryovers(getDb(), forUser);
+    removeCarryovers(getDb(), forUser);
   } catch (e) {
-    console.warn('Recurring transactions or carryover failed', e);
+    console.warn('Recurring transactions or carryover cleanup failed', e);
   }
 }
 
@@ -83,19 +84,21 @@ async function runOnce(forUser: string): Promise<void> {
   const { status } = useSyncStore.getState();
   if (status !== 'offline' && status !== 'error') set({ status: 'syncing', error: null });
   const db = getDb();
+  if (!db.select().from(syncState).limit(1).get()) set({ firstSync: true });
   try {
     await uploadPendingAttachments(db, attachmentStore); // receipt files before their rows
     await pushAll(db, backend); // always push before pull
     if (userId !== forUser) return; // signed out meanwhile
     await pullAll(db, backend);
+    await syncMonthStart(forUser);
     purgeEndedMemberships(db, forUser); // left or removed from a shared account
     runGenerated(forUser); // rules, next_run or older transactions may have arrived from another device
     failures = 0;
-    set({ status: 'idle', lastSyncedAt: Date.now(), error: null });
+    set({ status: 'idle', lastSyncedAt: Date.now(), error: null, firstSync: false });
   } catch (e) {
     if (userId !== forUser) return;
     const offline = e instanceof SyncError && e.offline;
-    set({ status: offline ? 'offline' : 'error', error: e instanceof Error ? e.message : String(e) });
+    set({ status: offline ? 'offline' : 'error', error: e instanceof Error ? e.message : String(e), firstSync: false });
     const delay = BACKOFF_MS[Math.min(failures, BACKOFF_MS.length - 1)]!;
     failures++;
     retryTimer = setTimeout(() => void syncNow(), delay);
@@ -179,7 +182,7 @@ export async function stopSync(): Promise<void> {
   stopListeners();
   supabase.auth.stopAutoRefresh();
   await running?.catch(() => undefined);
-  set({ status: 'idle', pending: 0, lastSyncedAt: null, error: null });
+  set({ status: 'idle', pending: 0, lastSyncedAt: null, error: null, firstSync: false });
 }
 
 /**

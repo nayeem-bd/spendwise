@@ -1,20 +1,19 @@
-import { and, between, count, desc, eq, inArray, isNotNull, isNull, max, not, notInArray, or, sql, sum } from 'drizzle-orm';
+import { and, between, count, desc, eq, gte, isNotNull, isNull, like, max, not, sql, sum } from 'drizzle-orm';
 
-import { addMonths, monthOf, monthRange } from '@/utils/date';
+import { addMonths, daysBetween, monthOf, monthRange, monthStartDay } from '@/utils/date';
 import { addPoisha, type Poisha } from '@/utils/money';
 
 import { categories, transactions } from '../schema';
-import { carryoverCategoryIds, isHiddenAccount, touchesHidden } from './accounts';
+import { isHiddenAccount, touchesHidden } from './accounts';
 import type { LocalDb } from '../types';
 
 // Totals are always computed from transactions, never stored.
 // Rows on savings accounts (DPS, emergency fund…) and loans are left out of every total.
 
 /**
- * `carried`: last month's money brought in by "Carry over balances"; it was income once already, so it isn't in `income`.
  * `saved`: net money moved from regular wallets into savings accounts and loans. `balance` is what's left of it all.
  */
-export type MonthTotals = { income: Poisha; carried: Poisha; expense: Poisha; saved: Poisha; balance: Poisha };
+export type MonthTotals = { income: Poisha; expense: Poisha; saved: Poisha; balance: Poisha };
 
 export type CategoryTotal = {
   categoryId: string | null;
@@ -25,25 +24,24 @@ export type CategoryTotal = {
   count: number;
 };
 
-const inMonth = (month: string) => {
-  const { start, end } = monthRange(month);
+const inMonth = (month: string, endMonth = month) => {
+  const { start } = monthRange(month);
+  const { end } = monthRange(endMonth);
   return and(isNull(transactions.deletedAt), between(transactions.occurredOn, start, end), not(touchesHidden));
 };
 
 export function monthTotals(db: LocalDb, month: string): MonthTotals {
-  const isCarried = sql<number>`coalesce(${inArray(transactions.categoryId, carryoverCategoryIds(db))}, 0)`;
   const rows = db
-    .select({ type: transactions.type, isCarried, total: sum(transactions.amount).mapWith(Number) })
+    .select({ type: transactions.type, total: sum(transactions.amount).mapWith(Number) })
     .from(transactions)
     .where(inMonth(month))
-    .groupBy(transactions.type, isCarried)
+    .groupBy(transactions.type)
     .all();
-  const get = (type: 'income' | 'expense', carried = false) => (rows.find((r) => r.type === type && !!r.isCarried === carried)?.total ?? 0) as Poisha;
+  const get = (type: 'income' | 'expense') => (rows.find((r) => r.type === type)?.total ?? 0) as Poisha;
   const income = get('income');
-  const carried = get('income', true);
   const expense = get('expense');
   const saved = savedInMonth(db, month);
-  return { income, carried, expense, saved, balance: addPoisha(income, carried, -expense as Poisha, -saved as Poisha) };
+  return { income, expense, saved, balance: addPoisha(income, -expense as Poisha, -saved as Poisha) };
 }
 
 /** Transfers into savings or loans minus transfers back out (lending lowers it, borrowing raises it). Not expenses, but the money is no longer left to spend. */
@@ -62,8 +60,8 @@ function savedInMonth(db: LocalDb, month: string): Poisha {
   return (row?.total ?? 0) as Poisha;
 }
 
-/** Expense per category for the month, biggest first. Deleted categories keep their name. */
-export function expenseByCategory(db: LocalDb, month: string): CategoryTotal[] {
+/** Expense (or income) per category from `month` to `endMonth`, biggest first. Deleted categories keep their name. */
+export function totalsByCategory(db: LocalDb, type: 'expense' | 'income', month: string, endMonth = month): CategoryTotal[] {
   const total = sum(transactions.amount).mapWith(Number);
   return db
     .select({
@@ -76,32 +74,26 @@ export function expenseByCategory(db: LocalDb, month: string): CategoryTotal[] {
     })
     .from(transactions)
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
-    .where(and(inMonth(month), eq(transactions.type, 'expense')))
+    .where(and(inMonth(month, endMonth), eq(transactions.type, type)))
     .groupBy(transactions.categoryId)
     .orderBy(desc(total))
     .all() as CategoryTotal[];
 }
 
+export const expenseByCategory = (db: LocalDb, month: string) => totalsByCategory(db, 'expense', month);
+
 export type MonthPoint = { month: string; income: Poisha; expense: Poisha };
 
-/** Income (without carried-over balances) and expense for `count` months ending at `endMonth`, oldest first, zero-filled. */
+/** Income and expense for `count` months ending at `endMonth`, oldest first, zero-filled. */
 export function monthlyTrend(db: LocalDb, endMonth: string, count = 6): MonthPoint[] {
   const months = Array.from({ length: count }, (_, i) => addMonths(endMonth, i - count + 1));
-  const start = monthRange(months[0]!).start;
-  const end = monthRange(endMonth).end;
-  const month = sql<string>`substr(${transactions.occurredOn}, 1, 7)`;
+  // Same rule as monthOf(): a date belongs to the month it falls in once shifted back by the start day.
+  const month = sql<string>`substr(date(${transactions.occurredOn}, ${`-${monthStartDay() - 1} days`}), 1, 7)`;
   const rows = db
     .select({ month, type: transactions.type, total: sum(transactions.amount).mapWith(Number) })
     .from(transactions)
-    .where(
-      and(
-        isNull(transactions.deletedAt),
-        between(transactions.occurredOn, start, end),
-        not(touchesHidden),
-        or(isNull(transactions.categoryId), notInArray(transactions.categoryId, carryoverCategoryIds(db))),
-      ),
-    )
-    .groupBy(month, transactions.type)
+    .where(inMonth(months[0]!, endMonth))
+    .groupBy(sql`1`, transactions.type)
     .all();
   return months.map((m) => {
     const get = (type: 'income' | 'expense') => (rows.find((r) => r.month === m && r.type === type)?.total ?? 0) as Poisha;
@@ -129,17 +121,17 @@ export function categoryComparison(db: LocalDb, month: string): CategoryChange[]
   return [...byId.values()].sort((a, b) => b.total - a.total || b.previous - a.previous);
 }
 
-/** Expense per day of the month: index 0 is the 1st. Zero-filled to the month's length. */
+/** Expense per day of the month: index 0 is its first day. Zero-filled to the month's length. */
 export function dailyExpense(db: LocalDb, month: string): Poisha[] {
-  const { end } = monthRange(month);
+  const { start, end } = monthRange(month);
   const rows = db
     .select({ day: transactions.occurredOn, total: sum(transactions.amount).mapWith(Number) })
     .from(transactions)
     .where(and(inMonth(month), eq(transactions.type, 'expense')))
     .groupBy(transactions.occurredOn)
     .all();
-  const days = Array.from({ length: Number(end.slice(8)) }, () => 0 as Poisha);
-  for (const r of rows) days[Number(r.day.slice(8)) - 1] = r.total as Poisha;
+  const days = Array.from({ length: daysBetween(start, end) + 1 }, () => 0 as Poisha);
+  for (const r of rows) days[daysBetween(start, r.day)] = r.total as Poisha;
   return days;
 }
 
@@ -156,6 +148,32 @@ export function frequentNotes(db: LocalDb, categoryId: string, limit = 6): strin
     .map((r) => r.note!);
 }
 
+/** #tags used in notes, most used first. Tags are just words in the note, so search, sync and CSV already carry them. */
+export function listTags(db: LocalDb, userId: string): string[] {
+  const uses = new Map<string, number>();
+  const notes = db
+    .select({ note: transactions.note, n: count() })
+    .from(transactions)
+    .where(and(isNull(transactions.deletedAt), eq(transactions.userId, userId), like(transactions.note, '%#%')))
+    .groupBy(transactions.note)
+    .all();
+  for (const { note, n } of notes) {
+    for (const [tag] of note!.toLowerCase().matchAll(/#[\p{L}\p{M}\p{N}_]+/gu)) uses.set(tag, (uses.get(tag) ?? 0) + n);
+  }
+  return [...uses].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag]) => tag);
+}
+
+/** How often each category was used since `since`, to put the usual ones first when adding. */
+export function categoryUse(db: LocalDb, userId: string, since: string): Map<string, number> {
+  const rows = db
+    .select({ id: transactions.categoryId, n: count() })
+    .from(transactions)
+    .where(and(isNull(transactions.deletedAt), eq(transactions.userId, userId), isNotNull(transactions.categoryId), gte(transactions.occurredOn, since)))
+    .groupBy(transactions.categoryId)
+    .all();
+  return new Map(rows.map((r) => [r.id!, r.n]));
+}
+
 export type Pace = { today: Poisha; averagePerDay: Poisha; elapsed: number };
 
 /**
@@ -164,7 +182,7 @@ export type Pace = { today: Poisha; averagePerDay: Poisha; elapsed: number };
  */
 export function spendingPace(days: Poisha[], month: string, today: string): Pace | null {
   if (monthOf(today) !== month) return null;
-  const elapsed = Number(today.slice(8));
+  const elapsed = daysBetween(monthRange(month).start, today) + 1;
   const spent = days.slice(0, elapsed).reduce((a, b) => a + b, 0);
   return { today: days[elapsed - 1] ?? (0 as Poisha), averagePerDay: (Math.round(spent / elapsed / 100) * 100) as Poisha /* whole taka: paisa is noise in an average */, elapsed };
 }

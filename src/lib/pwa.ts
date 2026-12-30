@@ -34,3 +34,8 @@ export function registerServiceWorker(): void {
 export function reloadForUpdate(): void {
   window.location.reload();
 }
+
+/** Asks the browser not to evict this site's data under storage pressure: unsynced changes exist nowhere else. */
+export function keepStorage(): void {
+  if (Platform.OS === 'web') void navigator.storage?.persist?.().catch(() => undefined);
+}

@@ -96,6 +96,12 @@ export const moneyColors = (dark: boolean) => ({
   expense: dark ? '#EF9A9A' : brand.expense,
 });
 
+/** Saturated in both themes, for white text and icons on top: the − / + buttons and swipe actions. */
+export const solidColors = { expense: brand.expense, income: brand.primary, edit: '#546E7A' };
+
+/** For categories without a colour of their own. */
+export const FALLBACK_COLOR = '#9E9E9E';
+
 /**
  * Navigation (headers, tab bar) colours derived from the Paper theme. Headers
  * and the tab bar share the screen background so they blend in like native

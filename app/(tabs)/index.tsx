@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
-import { Button, Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
 
+import { Button } from '@/components/Controls';
 import { PullToRefresh } from '@/components/PullToRefresh';
 import { AddButtons } from '@/components/AddButtons';
 import { DonutChart } from '@/components/DonutChart';
@@ -12,22 +13,26 @@ import { page, useWindowClass } from '@/components/layout';
 import { Section } from '@/components/Section';
 import { TransactionRow } from '@/components/TransactionRow';
 import { useSyncRefresh } from '@/components/useSyncRefresh';
+import { AccountRow } from '@/components/AccountRow';
+import { Legend } from '@/components/Legend';
+import { UpcomingBills } from '@/components/UpcomingBills';
 import { EmptyState } from '@/components/EmptyState';
 import { useUser } from '@/lib/auth/store';
 import { listAccountsWithBalance, owedLoans } from '@/lib/db/repositories/accounts';
 import { budgetStatuses } from '@/lib/db/repositories/budgets';
-import { dailyExpense, expenseByCategory, monthTotals, spendingPace, type CategoryTotal } from '@/lib/db/repositories/summary';
+import { categoryComparison, dailyExpense, monthTotals, spendingPace, type CategoryChange } from '@/lib/db/repositories/summary';
 import { listTransactions } from '@/lib/db/repositories/transactions';
 import { useT } from '@/i18n/i18n';
 import { useDisplayName } from '@/i18n/names';
 import { useFormat } from '@/i18n/useFormat';
+import { sharingSummary } from '@/lib/db/repositories/sharing';
+import { openTransactions } from '@/lib/nav';
+import { useSyncStore } from '@/lib/sync/store';
 import { useLocalQuery } from '@/lib/db/useLocalQuery';
 import { useMonthStore } from '@/store/month';
-import { moneyColors } from '@/theme';
-import { daysLeftInMonth, todayISO } from '@/utils/date';
+import { FALLBACK_COLOR, moneyColors } from '@/theme';
+import { daysLeftInMonth, monthRange, todayISO } from '@/utils/date';
 import { addPoisha, type Poisha } from '@/utils/money';
-
-const FALLBACK_COLOR = '#9E9E9E';
 
 // Desktop web: the overview and + / − stay in view while the category list scrolls.
 // RN's types have no 'sticky', react-native-web passes it through to CSS.
@@ -37,14 +42,17 @@ export default function HomeScreen() {
   const theme = useTheme();
   const { t } = useT();
   const f = useFormat();
+  const name = useDisplayName();
   const { width, expanded } = useWindowClass();
   const month = useMonthStore((s) => s.month);
   const totals = useLocalQuery((db) => monthTotals(db, month), ['transactions'], [month]);
-  const byCategory = useLocalQuery((db) => expenseByCategory(db, month), ['transactions', 'categories'], [month]);
+  const compared = useLocalQuery((db) => categoryComparison(db, month), ['transactions', 'categories'], [month]);
+  const byCategory = compared.filter((c) => c.total > 0);
+  const firstSync = useSyncStore((s) => s.firstSync);
   const recent = useLocalQuery((db) => listTransactions(db, { month, limit: 5, scope: 'main' }), ['transactions', 'categories', 'accounts'], [month]);
   const { refreshing, onRefresh } = useSyncRefresh();
   // Fill small phones without overflowing; cap on tablets and desktop.
-  const chartSize = expanded ? 280 : Math.max(180, Math.min(260, width - 120));
+  const chartSize = expanded ? 280 : Math.max(168, Math.min(260, width - 180));
 
   const overview = (
     <>
@@ -69,6 +77,14 @@ export default function HomeScreen() {
             {f.money(totals.expense)}
           </Text>
         </DonutChart>
+        {!expanded && byCategory.length > 0 && (
+          // The full list below is off-screen on phones.
+          <View style={styles.legend}>
+            {byCategory.slice(0, 5).map((c) => (
+              <Legend key={c.categoryId ?? 'none'} color={c.color ?? FALLBACK_COLOR} label={name(c.categoryId, c.name) || t('common.uncategorized')} />
+            ))}
+          </View>
+        )}
       </View>
       <MonthTotals totals={totals} onCard={expanded} />
       <PaceRow month={month} onCard={expanded} />
@@ -78,9 +94,9 @@ export default function HomeScreen() {
   const breakdown = (
     <Section title={t('home.byCategory')} style={expanded && styles.flush}>
       {byCategory.length === 0 ? (
-        <EmptyState icon="chart-donut" text={t('home.empty')} />
+        <EmptyState icon={firstSync ? 'cloud-download-outline' : 'chart-donut'} text={t(firstSync ? 'home.downloading' : 'home.empty')} />
       ) : (
-        byCategory.map((c) => <CategoryShare key={c.categoryId ?? 'none'} item={c} total={totals.expense} />)
+        byCategory.map((c) => <CategoryShare key={c.categoryId ?? 'none'} item={c} total={totals.expense} month={month} />)
       )}
     </Section>
   );
@@ -118,6 +134,8 @@ export default function HomeScreen() {
           </View>
           <View style={page.column}>
             <OwedCard style={styles.flush} />
+            <Wallets style={styles.flush} />
+            <UpcomingBills limit={3} style={styles.flush} />
             {breakdown}
             {recentList}
           </View>
@@ -131,11 +149,36 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={[page.list, styles.content]} refreshControl={refresh}>
         <OwedCard />
         {overview}
+        <Wallets />
+        <UpcomingBills limit={3} />
         {breakdown}
         {recentList}
       </ScrollView>
       <AddButtons />
     </View>
+  );
+}
+
+/** What is really in each wallet now, whatever month is shown. */
+function Wallets({ style }: { style?: ViewStyle }) {
+  const { t } = useT();
+  const wallets = useLocalQuery((db) => listAccountsWithBalance(db, 'regular'), ['accounts', 'transactions']);
+  const shared = useLocalQuery(sharingSummary, ['account_members']);
+  return (
+    <Section
+      title={t('home.wallets')}
+      action={
+        <Button compact onPress={() => router.push('/accounts')}>
+          {t('home.allAccounts')}
+        </Button>
+      }
+      separators
+      style={style}
+    >
+      {wallets.map((a) => (
+        <AccountRow key={a.id} account={a} shared={shared} />
+      ))}
+    </Section>
   );
 }
 
@@ -150,7 +193,7 @@ function OwedCard({ style }: { style?: ViewStyle }) {
   const color = theme.colors.onErrorContainer;
   return (
     <TouchableRipple
-      onPress={() => router.push('/loans')}
+      onPress={() => router.push('/accounts')}
       accessibilityRole="button"
       borderless
       style={[styles.owed, { backgroundColor: theme.colors.errorContainer }, style]}
@@ -204,41 +247,55 @@ function PaceRow({ month, onCard }: { month: string; onCard: boolean }) {
   );
 }
 
-/** A category's spending with a bar showing its share of the month. */
-function CategoryShare({ item, total }: { item: CategoryTotal; total: number }) {
+/** A category's spending, its share of the month and the change from last month. Opens its transactions. */
+function CategoryShare({ item, total, month }: { item: CategoryChange; total: number; month: string }) {
   const theme = useTheme();
   const { t } = useT();
   const f = useFormat();
   const name = useDisplayName();
   const share = total > 0 ? item.total / total : 0;
   const color = item.color ?? FALLBACK_COLOR;
+  const colors = moneyColors(theme.dark);
+  const { start, end } = monthRange(month);
+  const change = f.money(Math.abs(item.change) as Poisha);
   return (
-    <View style={styles.share}>
-      <IconBadge icon={item.icon} color={color} size={36} />
-      <View style={styles.shareBody}>
-        <View style={styles.shareLine}>
-          <View style={styles.shareName}>
-            <Text variant="bodyLarge" numberOfLines={1}>
-              {name(item.categoryId, item.name) || t('common.uncategorized')}
-            </Text>
-            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-              {item.count === 1 ? t('home.count1') : t('home.count', { count: item.count })}
+    <TouchableRipple
+      disabled={!item.categoryId}
+      accessibilityRole={item.categoryId ? 'button' : undefined}
+      onPress={() => openTransactions({ type: 'expense', categoryId: item.categoryId!, from: start, to: end })}
+    >
+      <View style={styles.share}>
+        <IconBadge icon={item.icon} color={color} size={36} />
+        <View style={styles.shareBody}>
+          <View style={styles.shareLine}>
+            <View style={styles.shareName}>
+              <Text variant="bodyLarge" numberOfLines={1}>
+                {name(item.categoryId, item.name) || t('common.uncategorized')}
+              </Text>
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                {item.count === 1 ? t('home.count1') : t('home.count', { count: item.count })}
+                {item.previous > 0 && item.change !== 0 && (
+                  <Text style={{ color: item.change > 0 ? colors.expense : colors.income }} accessibilityLabel={t(item.change > 0 ? 'reports.up' : 'reports.down', { amount: change })}>
+                    {` · ${item.change > 0 ? '▲' : '▼'} ${change}`}
+                  </Text>
+                )}
+              </Text>
+            </View>
+            <Text variant="bodyLarge" style={[styles.number, styles.shareAmount]}>
+              {f.money(item.total)}
             </Text>
           </View>
-          <Text variant="bodyLarge" style={[styles.number, styles.shareAmount]}>
-            {f.money(item.total)}
-          </Text>
-        </View>
-        <View style={styles.shareLine}>
-          <View style={[styles.track, { backgroundColor: theme.colors.surfaceVariant }]}>
-            <View style={[styles.fill, { width: `${Math.max(share * 100, 1)}%`, backgroundColor: color }]} />
+          <View style={styles.shareLine}>
+            <View style={[styles.track, { backgroundColor: theme.colors.surfaceVariant }]}>
+              <View style={[styles.fill, { width: `${Math.max(share * 100, 1)}%`, backgroundColor: color }]} />
+            </View>
+            <Text variant="labelSmall" style={[styles.number, styles.percent, { color: theme.colors.onSurfaceVariant }]}>
+              {f.num(Math.round(share * 100))}%
+            </Text>
           </View>
-          <Text variant="labelSmall" style={[styles.number, styles.percent, { color: theme.colors.onSurfaceVariant }]}>
-            {f.num(Math.round(share * 100))}%
-          </Text>
         </View>
       </View>
-    </View>
+    </TouchableRipple>
   );
 }
 
@@ -248,7 +305,8 @@ const styles = StyleSheet.create({
   flush: { marginHorizontal: 0 },
   owed: { marginHorizontal: 16, marginTop: 8, marginBottom: 8, borderRadius: 16 },
   owedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
-  chart: { alignItems: 'center', marginVertical: 8 },
+  chart: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, marginVertical: 8, paddingHorizontal: 16 },
+  legend: { flexShrink: 1, gap: 8 },
   centerAmount: { maxWidth: '70%' },
   number: { fontVariant: ['tabular-nums'] },
   share: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },

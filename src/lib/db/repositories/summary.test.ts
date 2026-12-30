@@ -40,11 +40,11 @@ beforeEach(() => {
 });
 
 it('monthTotals counts only that month and ignores deleted rows', () => {
-  expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, carried: 0, expense: 60050, saved: 0, balance: 5000000 - 60050 });
+  expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, expense: 60050, saved: 0, balance: 5000000 - 60050 });
 });
 
 it('monthTotals for an empty month is zero', () => {
-  expect(monthTotals(db, '2025-01')).toEqual({ income: 0, carried: 0, expense: 0, saved: 0, balance: 0 });
+  expect(monthTotals(db, '2025-01')).toEqual({ income: 0, expense: 0, saved: 0, balance: 0 });
 });
 
 it('expenseByCategory sorts biggest first and counts transactions', () => {
@@ -88,7 +88,7 @@ it('transfers are left out of monthly totals and the category breakdown', () => 
     note: null,
     occurredOn: '2026-10-10',
   });
-  expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, carried: 0, expense: 60050, saved: 0, balance: 5000000 - 60050 });
+  expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, expense: 60050, saved: 0, balance: 5000000 - 60050 });
   expect(expenseByCategory(db, '2026-10')).toHaveLength(2);
 });
 
@@ -131,7 +131,7 @@ describe('savings accounts', () => {
   });
 
   it('are left out of income, expense, categories, trend and daily spending', () => {
-    expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, carried: 0, expense: 60050, saved: 500000, balance: 5000000 - 60050 - 500000 });
+    expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, expense: 60050, saved: 500000, balance: 5000000 - 60050 - 500000 });
     expect(expenseByCategory(db, '2026-10').find((c) => c.categoryId === food)?.total).toBe(50050);
     expect(monthlyTrend(db, '2026-10', 1)).toEqual([{ month: '2026-10', income: 5000000, expense: 60050 }]);
     expect(dailyExpense(db, '2026-10')[5]).toBe(0);
@@ -150,11 +150,9 @@ describe('savings accounts', () => {
     expect(monthTotals(db, '2026-10').expense).toBe(60150);
   });
 
-  it('listTransactions splits main and savings rows; all keeps both', () => {
-    const count = (scope: 'main' | 'savings' | 'all') => listTransactions(db, { month: '2026-10', scope }).length;
-    expect(count('savings')).toBe(3);
-    expect(count('main')).toBe(4);
-    expect(count('all')).toBe(7);
+  it('listTransactions leaves out savings rows in the main view only', () => {
+    expect(listTransactions(db, { month: '2026-10', scope: 'main' }).length).toBe(4);
+    expect(listTransactions(db, { month: '2026-10' }).length).toBe(7);
     expect(listTransactions(db, { accountId: dps }).length).toBe(3);
     expect(listTransactions(db, { accountId: cash, scope: 'main' }).length).toBe(6); // all months, minus the DPS transfer
   });
@@ -171,10 +169,10 @@ describe('loans', () => {
   it('lending leaves income and expense alone, lowers the balance; being paid back raises it', () => {
     transfer(500000, cash, rahim);
     transfer(200000, rahim, cash, '2026-10-20');
-    expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, carried: 0, expense: 60050, saved: 300000, balance: 5000000 - 60050 - 300000 });
+    expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, expense: 60050, saved: 300000, balance: 5000000 - 60050 - 300000 });
     expect(listAccountsWithBalance(db, 'loans').map((a) => [a.name, a.balance])).toEqual([['Rahim', 300000]]);
     expect(listAccountsWithBalance(db, 'regular').map((a) => a.name)).not.toContain('Rahim');
-    expect(listTransactions(db, { scope: 'loans' }).length).toBe(2);
+    expect(listTransactions(db, { accountId: rahim }).length).toBe(2);
     expect(listTransactions(db, { scope: 'main', month: '2026-10' }).length).toBe(4);
   });
 
@@ -211,8 +209,7 @@ describe('loans', () => {
     const dpsLoan = createAccount(db, USER, { name: 'DPS loan', initialBalance: 0 as Poisha, icon: 'handshake', color: '#000', savings: true, loan: true }).id;
     transfer(400000, dpsLoan, cash);
     expect(monthTotals(db, '2026-10')).toMatchObject({ expense: 60050, saved: -400000, balance: 5000000 - 60050 + 400000 });
-    const savings = Object.fromEntries(listAccountsWithBalance(db, 'savings').map((a) => [a.id, a.balance]));
-    expect(savings).toEqual({ [dps]: 1000000, [dpsLoan]: -400000 });
-    expect(listAccountsWithBalance(db, 'loans').map((a) => a.id)).toEqual([rahim, dpsLoan]);
+    expect(listAccountsWithBalance(db, 'savings').map((a) => [a.id, a.balance])).toEqual([[dps, 1000000]]);
+    expect(listAccountsWithBalance(db, 'loans').map((a) => [a.id, a.balance])).toEqual([[rahim, 0], [dpsLoan, -400000]]);
   });
 });

@@ -1,8 +1,10 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, SegmentedButtons, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Text, TextInput, useTheme } from 'react-native-paper';
+import { SegmentedButtons } from '@/components/Controls';
 
+import { FormError } from '@/components/FormError';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { IconBadge } from '@/components/IconBadge';
 import { CATEGORY_ICONS, ColorPicker, COLORS, IconPicker } from '@/components/pickers';
@@ -72,7 +74,7 @@ export default function CategoryEditScreen() {
       <IconPicker icons={CATEGORY_ICONS} value={icon} color={color} onChange={setIcon} />
       <Text variant="titleSmall">{t('common.colour')}</Text>
       <ColorPicker value={color} onChange={setColor} />
-      {error && <HelperText type="error">{error}</HelperText>}
+      <FormError message={error} />
       <Button mode="contained" onPress={save}>
         {t('common.save')}
       </Button>

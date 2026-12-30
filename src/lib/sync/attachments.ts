@@ -5,7 +5,7 @@ import { getAttachment, getAttachmentData, markUploaded, pendingUploadIds, saveD
 import type { LocalDb } from '@/lib/db/types';
 import { base64ToBytes, bytesToBase64 } from '@/utils/base64';
 
-import { SyncError } from './supabaseBackend';
+import { isNetworkError, SyncError } from './supabaseBackend';
 
 export const RECEIPTS_BUCKET = 'receipts';
 
@@ -39,8 +39,6 @@ export async function downloadAttachment(db: LocalDb, store: AttachmentStore, id
   saveDownloaded(db, id, base64);
   return base64;
 }
-
-const isNetworkError = (message: string) => /fetch|network|timed? ?out|load failed/i.test(message);
 
 export function supabaseAttachmentStore(client: SupabaseClient<Database>): AttachmentStore {
   const bucket = () => client.storage.from(RECEIPTS_BUCKET);

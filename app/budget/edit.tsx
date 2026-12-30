@@ -1,9 +1,10 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
-import { Button, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Text, TextInput, useTheme } from 'react-native-paper';
 
 import { CategoryGrid } from '@/components/CategoryGrid';
+import { FormError } from '@/components/FormError';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useUser } from '@/lib/auth/store';
 import { getDb } from '@/lib/db/client';
@@ -32,7 +33,7 @@ export default function BudgetEditScreen() {
   );
   const [existing] = useState(() => (isNew ? undefined : getBudget(getDb(), categoryId, month)));
   const [amountText, setAmountText] = useState(existing ? poishaToInput(existing.amount) : '');
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ amount?: string; form?: string }>({});
   const [confirmRemove, setConfirmRemove] = useState(false);
 
   // Expense categories that don't have a budget yet this month.
@@ -52,18 +53,18 @@ export default function BudgetEditScreen() {
   const save = () => {
     const amount = parseTaka(amountText);
     if (amount === null || amount <= 0) {
-      setError(translate('error.Enter a budget above ৳0'));
+      setErrors({ amount: translate('error.Enter a budget above ৳0') });
       return;
     }
     if (isNew && !categoryId) {
-      setError(translate('error.Pick a category'));
+      setErrors({ form: translate('error.Pick a category') });
       return;
     }
     try {
       setBudget(getDb(), user.id, { categoryId, month, amount });
       goBack();
     } catch (e) {
-      setError(translateError(e));
+      setErrors({ form: translateError(e) });
     }
   };
 
@@ -94,10 +95,11 @@ export default function BudgetEditScreen() {
         value={amountText}
         onChangeText={setAmountText}
         keyboardType="decimal-pad"
+        error={!!errors.amount}
         placeholder={t('budget.placeholder')}
         autoFocus={!isNew}
       />
-      {error && <HelperText type="error">{error}</HelperText>}
+      <FormError message={errors.amount ?? errors.form} />
       <Button mode="contained" onPress={save}>
         {t('common.save')}
       </Button>

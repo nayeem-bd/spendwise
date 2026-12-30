@@ -7,6 +7,7 @@ import m0002 from './0002_attachments.sql';
 import m0003 from './0003_account_members.sql';
 import m0004 from './0004_savings_accounts.sql';
 import m0005 from './0005_loan_accounts.sql';
+import m0006 from './0006_savings_goals.sql';
 
   export default {
     journal,
@@ -16,7 +17,8 @@ m0001,
 m0002,
 m0003,
 m0004,
-m0005
+m0005,
+m0006
     }
   }
   

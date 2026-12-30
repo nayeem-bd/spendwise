@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull, isNull, lte } from 'drizzle-orm';
 
-import { nextOccurrence, type Frequency } from '@/utils/date';
+import { addDays, nextOccurrence, type Frequency } from '@/utils/date';
 import type { Poisha } from '@/utils/money';
 
 import { newId } from '../id';
@@ -178,4 +178,21 @@ export function listRecurring(db: LocalDb): RecurringListItem[] {
 
 export function getRecurring(db: LocalDb, id: string): RecurringListItem | undefined {
   return listRecurring(db).find((r) => r.id === id);
+}
+
+export type UpcomingBill = { date: string; rule: RecurringListItem };
+
+/** What active rules will create after `today`, up to `days` ahead, soonest first. */
+export function upcomingOccurrences(db: LocalDb, today: string, days = 30): UpcomingBill[] {
+  const until = addDays(today, days);
+  return listRecurring(db)
+    .filter((rule) => rule.active)
+    .flatMap((rule) => {
+      const dates: UpcomingBill[] = [];
+      for (let date = rule.nextRun; date <= until; date = nextOccurrence(date, rule.frequency ?? 'monthly', rule.template.anchorDay)) {
+        if (date > today) dates.push({ date, rule });
+      }
+      return dates;
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
 }

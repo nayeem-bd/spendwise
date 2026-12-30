@@ -1,9 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, Tabs } from 'expo-router';
 import { type ColorValue, View } from 'react-native';
-import { IconButton, useTheme } from 'react-native-paper';
+import { useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { IconButton } from '@/components/Controls';
 import type { IconName } from '@/components/IconBadge';
 import { useT } from '@/i18n/i18n';
 import { SyncBadge } from '@/components/SyncBadge';
@@ -34,7 +35,8 @@ export default function TabsLayout() {
         // The default grey is under 3:1 on our background.
         tabBarInactiveTintColor: theme.colors.onSurfaceVariant,
         // The default 49 px bar cuts off the labels on web, Bangla most of all.
-        tabBarStyle: compact && { height: 60 + insets.bottom },
+        // The default sidebar is 360 px, a third of a laptop window for five items.
+        tabBarStyle: compact ? { height: 60 + insets.bottom } : expanded && { width: 220, minWidth: 220 },
         // Phones: bottom bar. Tablets: navigation rail. Desktop: sidebar with labels.
         tabBarPosition: compact ? 'bottom' : 'left',
         tabBarVariant: compact ? 'uikit' : 'material',
@@ -49,6 +51,7 @@ export default function TabsLayout() {
           headerRight: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <HideAmountsButton />
+              {expanded && <SearchButton />}
               <SyncBadge />
             </View>
           ),
@@ -61,13 +64,13 @@ export default function TabsLayout() {
           tabBarIcon: icon('receipt-text', 'receipt-text-outline'),
           headerRight: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <IconButton icon="magnify" style={HEADER_BUTTON} accessibilityLabel={t('search.title')} onPress={() => router.push('/search')} />
+              <SearchButton />
               <SyncBadge />
             </View>
           ),
         }}
       />
-      <Tabs.Screen name="budgets" options={{ title: t('tabs.budgets'), tabBarIcon: icon('piggy-bank', 'piggy-bank-outline') }} />
+      <Tabs.Screen name="budgets" options={{ title: t('tabs.budgets'), tabBarIcon: icon('bullseye-arrow', 'bullseye') }} />
       <Tabs.Screen name="reports" options={{ title: t('tabs.reports'), tabBarIcon: icon('chart-box', 'chart-box-outline') }} />
       <Tabs.Screen name="settings" options={{ title: t('tabs.settings'), tabBarIcon: icon('cog', 'cog-outline') }} />
     </Tabs>
@@ -75,7 +78,12 @@ export default function TabsLayout() {
 }
 
 // 44 px touch target (hitSlop is ignored on web).
-const HEADER_BUTTON = { width: 44, height: 44, margin: 4 };
+const HEADER_BUTTON = { margin: 4 };
+
+function SearchButton() {
+  const { t } = useT();
+  return <IconButton icon="magnify" style={HEADER_BUTTON} accessibilityLabel={t('search.title')} onPress={() => router.push('/search')} />;
+}
 
 function HideAmountsButton() {
   const { t } = useT();

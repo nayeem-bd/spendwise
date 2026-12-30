@@ -15,3 +15,8 @@ export function useUser(): LocalUser {
   if (!user) throw new Error('useUser() called while signed out');
   return user;
 }
+
+export const MIN_PASSWORD_LENGTH = 8;
+
+/** Set when a password reset link opened the app: ask for the new password. */
+export const usePasswordResetStore = create<{ open: boolean }>(() => ({ open: false }));

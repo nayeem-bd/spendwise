@@ -1,16 +1,17 @@
-import { and, between, desc, eq, getTableColumns, gte, inArray, isNull, lte, not, or, sql, type SQL } from 'drizzle-orm';
+import { and, between, count, desc, eq, getTableColumns, gte, inArray, isNull, lte, not, or, sql, sum, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 
 import { monthRange } from '@/utils/date';
 
 import type { Poisha } from '@/utils/money';
 
+import { batchChanges } from '../changes';
 import { newId } from '../id';
 import { accounts, categories, recurringRules, transactions, type Transaction } from '../schema';
 import type { LocalDb } from '../types';
-import { patchRow, softDeleteRow, upsertRow } from '../write';
-import { carryoverCategoryId, touchesHidden, touchesLoan, touchesSavings } from './accounts';
-import { deleteAttachmentsOf } from './attachments';
+import { patchRow, restoreRow, softDeleteRow, upsertRow } from '../write';
+import { touchesHidden } from './accounts';
+import { deleteAttachmentsOf, restoreAttachments } from './attachments';
 import { ValidationError } from './validate';
 
 type Common = {
@@ -80,9 +81,24 @@ export function saveSpentLoan(db: LocalDb, userId: string, input: Common & { cat
   });
 }
 
-export function deleteTransaction(db: LocalDb, id: string): void {
+/**
+ * One payment split over several categories: a normal transaction per part, so
+ * budgets, reports and sync need nothing special. Returns them in order.
+ */
+export function saveSplit(db: LocalDb, userId: string, input: EntryInput, parts: { categoryId: string; amount: Poisha }[]): Transaction[] {
+  return batchChanges(() => db.transaction((tx) => parts.map((part) => saveTransaction(tx, userId, { ...input, ...part }))));
+}
+
+/** Soft-deletes the transaction and its photos. Call the returned function to undo. */
+export function deleteTransaction(db: LocalDb, id: string): () => void {
+  const wasLive = getTransaction(db, id)?.deletedAt === null;
   softDeleteRow(db, transactions, id);
-  deleteAttachmentsOf(db, id);
+  const photos = deleteAttachmentsOf(db, id);
+  return () => {
+    if (!wasLive) return;
+    restoreRow(db, transactions, id);
+    restoreAttachments(db, photos);
+  };
 }
 
 export function getTransaction(db: LocalDb, id: string): Transaction | undefined {
@@ -91,7 +107,23 @@ export function getTransaction(db: LocalDb, id: string): Transaction | undefined
 
 const toAccounts = alias(accounts, 'to_accounts');
 
+/** On web one query result can't exceed 1 MB: past that the SQLite worker crashes and the page freezes for 10 s. */
+const PAGE_ROWS = 500;
+
 function selectList(db: LocalDb, where: SQL | undefined, limit: number): TransactionListItem[] {
+  const items: TransactionListItem[] = [];
+  while (items.length < limit) {
+    const size = Math.min(PAGE_ROWS, limit - items.length);
+    const page = selectPage(db, where, size, items.at(-1));
+    items.push(...page);
+    if (page.length < size) break;
+  }
+  return items;
+}
+
+function selectPage(db: LocalDb, where: SQL | undefined, limit: number, after?: TransactionListItem): TransactionListItem[] {
+  // Continue after the last row (not OFFSET, which re-reads every earlier page).
+  const rest = after && sql`(${transactions.occurredOn}, ${transactions.createdAt}, ${transactions.id}) < (${after.occurredOn}, ${after.createdAt}, ${after.id})`;
   return db
     .select({
       ...getTableColumns(transactions),
@@ -108,17 +140,19 @@ function selectList(db: LocalDb, where: SQL | undefined, limit: number): Transac
     .leftJoin(accounts, eq(accounts.id, transactions.accountId))
     .leftJoin(toAccounts, eq(toAccounts.id, transactions.toAccountId))
     .leftJoin(recurringRules, and(eq(recurringRules.id, transactions.recurringId), isNull(recurringRules.deletedAt)))
-    .where(and(isNull(transactions.deletedAt), where))
-    .orderBy(desc(transactions.occurredOn), desc(transactions.createdAt))
+    .where(and(isNull(transactions.deletedAt), where, rest))
+    .orderBy(desc(transactions.occurredOn), desc(transactions.createdAt), desc(transactions.id)) // id: ties must not move between pages
     .limit(limit)
     .all();
 }
 
+const onAccount = (id: string) => or(eq(transactions.accountId, id), eq(transactions.toAccountId, id))!;
+
 export type ListOptions = {
   month?: string; // 'YYYY-MM'
   limit?: number;
-  /** 'main': hide rows touching a savings or loan account; 'savings' / 'loans': only those; 'all' (default): everything, e.g. CSV. */
-  scope?: 'main' | 'savings' | 'loans' | 'all';
+  /** 'main': leave out rows touching a savings or loan account. Default: everything, e.g. for CSV. */
+  scope?: 'main';
   /** Only rows from or to this account. */
   accountId?: string;
 };
@@ -128,14 +162,14 @@ export type ListOptions = {
  * rows even if those were deleted.
  */
 export function listTransactions(db: LocalDb, options: ListOptions = {}): TransactionListItem[] {
-  const { month, limit = 1000, scope = 'all', accountId } = options;
+  const { month, limit = 1000, scope, accountId } = options;
   const range = month ? monthRange(month) : null;
   return selectList(
     db,
     and(
       range ? between(transactions.occurredOn, range.start, range.end) : undefined,
-      { main: not(touchesHidden), savings: touchesSavings, loans: touchesLoan, all: undefined }[scope],
-      accountId ? or(eq(transactions.accountId, accountId), eq(transactions.toAccountId, accountId)) : undefined,
+      scope === 'main' ? not(touchesHidden) : undefined,
+      accountId ? onAccount(accountId) : undefined,
     ),
     limit,
   );
@@ -148,6 +182,10 @@ export type TransactionFilter = {
   categoryIds?: string[];
   from?: string; // 'YYYY-MM-DD', inclusive
   to?: string;
+  /** Only rows from or to this account. */
+  accountId?: string;
+  /** 'main': leave out savings and loans, like the totals on Home. */
+  scope?: 'main';
   minAmount?: Poisha;
   maxAmount?: Poisha;
 };
@@ -155,7 +193,7 @@ export type TransactionFilter = {
 /** LIKE pattern for a literal substring: % and _ in user input are not wildcards. */
 const containsPattern = (text: string) => `%${text.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
-export function searchTransactions(db: LocalDb, filter: TransactionFilter, limit = 2000): TransactionListItem[] {
+function searchWhere(filter: TransactionFilter): SQL | undefined {
   const conditions: (SQL | undefined)[] = [];
   const text = filter.text?.trim();
   if (text) {
@@ -165,30 +203,38 @@ export function searchTransactions(db: LocalDb, filter: TransactionFilter, limit
   }
   if (filter.types?.length) conditions.push(inArray(transactions.type, filter.types));
   if (filter.categoryIds?.length) conditions.push(inArray(transactions.categoryId, filter.categoryIds));
+  if (filter.accountId) conditions.push(onAccount(filter.accountId));
+  if (filter.scope === 'main') conditions.push(not(touchesHidden));
   if (filter.from) conditions.push(gte(transactions.occurredOn, filter.from));
   if (filter.to) conditions.push(lte(transactions.occurredOn, filter.to));
   if (filter.minAmount !== undefined) conditions.push(gte(transactions.amount, filter.minAmount));
   if (filter.maxAmount !== undefined) conditions.push(lte(transactions.amount, filter.maxAmount));
-  return selectList(db, and(...conditions), limit);
+  return and(...conditions);
 }
 
-/** Money carried over from last month: already counted as income when it came in. */
-const isCarried = (t: TransactionListItem) => t.type === 'income' && t.categoryId === carryoverCategoryId(t.userId);
+/** Matches, newest first. The screen lists up to `limit`; searchTotals covers all of them. */
+export function searchTransactions(db: LocalDb, filter: TransactionFilter, limit = 2000): TransactionListItem[] {
+  return selectList(db, searchWhere(filter), limit);
+}
 
-/** Income and expense totals of a list (transfers and carried-over balances excluded). */
-export function totalsOf(items: readonly TransactionListItem[]): { income: Poisha; expense: Poisha } {
-  let income = 0;
-  let expense = 0;
-  for (const t of items) {
-    if (t.type === 'income') income += isCarried(t) ? 0 : t.amount;
-    else if (t.type === 'expense') expense += t.amount;
-  }
-  return { income: income as Poisha, expense: expense as Poisha };
+/** Count, income and expense of every match (transfers aren't income or expense). */
+export function searchTotals(db: LocalDb, filter: TransactionFilter): { count: number; income: Poisha; expense: Poisha } {
+  const rows = db
+    .select({ type: transactions.type, n: count(), total: sum(transactions.amount).mapWith(Number) })
+    .from(transactions)
+    .leftJoin(categories, eq(categories.id, transactions.categoryId))
+    .leftJoin(accounts, eq(accounts.id, transactions.accountId))
+    .leftJoin(toAccounts, eq(toAccounts.id, transactions.toAccountId))
+    .where(and(isNull(transactions.deletedAt), searchWhere(filter)))
+    .groupBy(transactions.type)
+    .all();
+  const total = (type: 'income' | 'expense') => (rows.find((r) => r.type === type)?.total ?? 0) as Poisha;
+  return { count: rows.reduce((n, r) => n + r.n, 0), income: total('income'), expense: total('expense') };
 }
 
 export type DaySection = { day: string; net: Poisha; data: TransactionListItem[] };
 
-/** Groups a newest-first list into days, with each day's income minus expense (transfers and carried-over balances don't count). */
+/** Groups a newest-first list into days, with each day's income minus expense (transfers don't count). */
 export function groupByDay(items: readonly TransactionListItem[]): DaySection[] {
   const sections: DaySection[] = [];
   for (const item of items) {
@@ -198,7 +244,7 @@ export function groupByDay(items: readonly TransactionListItem[]): DaySection[] 
       sections.push(section);
     }
     section.data.push(item);
-    const signed = item.type === 'income' && !isCarried(item) ? item.amount : item.type === 'expense' ? -item.amount : 0;
+    const signed = item.type === 'income' ? item.amount : item.type === 'expense' ? -item.amount : 0;
     section.net = (section.net + signed) as Poisha;
   }
   return sections;

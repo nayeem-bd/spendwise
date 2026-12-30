@@ -2,7 +2,7 @@ import type { SyncedTableName } from '@/lib/db/schema';
 import type { Change, PushResult, SyncBackend } from '@/lib/sync/backend';
 import type { ServerRow } from '@/lib/sync/mapping';
 
-const MONEY = new Set(['amount', 'initial_balance']);
+const MONEY = new Set(['amount', 'initial_balance', 'target_amount']);
 
 /**
  * In-memory stand-in for Supabase with the same rules as push_changes:

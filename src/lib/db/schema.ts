@@ -36,6 +36,9 @@ export const accounts = sqliteTable('accounts', {
   savings: integer('savings', { mode: 'boolean' }).notNull().default(false),
   /** A person you lend to / borrow from (with savings: a loan from your savings). Balance > 0: they owe you. */
   loan: integer('loan', { mode: 'boolean' }).notNull().default(false),
+  /** Savings goal: how much, and optionally by when ('YYYY-MM-DD'). */
+  targetAmount: integer('target_amount').$type<Poisha>(),
+  targetDate: text('target_date'),
 });
 
 export const categories = sqliteTable('categories', {

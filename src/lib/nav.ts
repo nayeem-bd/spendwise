@@ -9,3 +9,8 @@ export function goBack(): void {
   if (router.canGoBack()) router.back();
   else router.replace('/');
 }
+
+/** Opens the transactions behind a number on Home or Reports. `main`: without savings and loans, like those numbers. */
+export function openTransactions(filter: { type: 'expense' | 'income'; from: string; to: string; categoryId?: string }): void {
+  router.push({ pathname: '/search', params: { ...filter, scope: 'main' } });
+}

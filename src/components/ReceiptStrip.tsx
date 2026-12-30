@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, IconButton, Text, useTheme } from 'react-native-paper';
+import { Text, useTheme } from 'react-native-paper';
 
 import { translateError, useT } from '@/i18n/i18n';
 import { useAttachmentData } from '@/lib/attachments/useAttachmentData';
 import { pickReceipt } from '@/lib/attachments/pickReceipt';
 import { showNotice } from '@/store/notice';
 
+import { Button, IconButton } from './Controls';
 import { ConfirmDialog } from './ConfirmDialog';
 
 const uri = (base64: string) => `data:image/jpeg;base64,${base64}`;

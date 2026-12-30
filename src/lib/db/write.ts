@@ -98,6 +98,21 @@ export function softDeleteRow<T extends SyncedTable>(db: LocalDb, table: T, id: 
   notifyChanged(name, 'outbox');
 }
 
+/** Undoes softDeleteRow. Stamped after the delete, so it wins last-write-wins even if the delete already synced. */
+export function restoreRow<T extends SyncedTable>(db: LocalDb, table: T, id: string): void {
+  const name = tableNameOf(table);
+  db.transaction((tx) => {
+    const existing = selectById(tx, table, id);
+    if (!existing?.deletedAt) return;
+    tx.update(table as SyncedTable)
+      .set({ deletedAt: null, updatedAt: editStamp(existing.updatedAt) })
+      .where(eq(table.id, id))
+      .run();
+    enqueue(tx, name, selectById(tx, table, id)!, 'upsert');
+  });
+  notifyChanged(name, 'outbox');
+}
+
 /**
  * Inserts a row with explicit timestamps only if no row with its id exists
  * (deleted rows count as existing), and queues it for sync when inserted.
