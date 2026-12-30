@@ -1,3 +1,36 @@
+diff --git a/node_modules/expo-sqlite/web/SQLiteModule.ts b/node_modules/expo-sqlite/web/SQLiteModule.ts
+index a25679d..3a2a46b 100644
+--- a/node_modules/expo-sqlite/web/SQLiteModule.ts
++++ b/node_modules/expo-sqlite/web/SQLiteModule.ts
+@@ -18,9 +18,28 @@ let nextNativeDatabaseId = 0;
+ let nextNativeStatementId = 0;
+ let nextNativeSessionId = 0;
+ 
++/**
++ * A page kept for the Back button (bfcache) is frozen with its worker still holding the database
++ * files, and the next page waits about 10 s for them. Stop the worker, and load afresh on Back.
++ */
++function releaseOnPageCache(current: Worker) {
++  window.addEventListener('pagehide', (event) => {
++    if (!event.persisted) return;
++    current.terminate();
++    // A sync call would otherwise spin until its timeout, waiting for a worker that is gone.
++    current.postMessage = () => {
++      throw new Error('Database closed: page left');
++    };
++  });
++  window.addEventListener('pageshow', (event) => {
++    if (event.persisted) window.location.reload();
++  });
++}
++
+ function getWorker(): Worker {
+   if (!worker) {
+     worker = new Worker(new URL('./worker', window.location.href));
++    releaseOnPageCache(worker);
+     worker.addEventListener('message', (event) => {
+       if (event.data.type === 'onDatabaseChange') {
+         // @ts-expect-error EventEmitter type for NativeModule is not inferred correctly on web.
 diff --git a/node_modules/expo-sqlite/web/WorkerChannel.ts b/node_modules/expo-sqlite/web/WorkerChannel.ts
 index 7fba380..36f7153 100644
 --- a/node_modules/expo-sqlite/web/WorkerChannel.ts
