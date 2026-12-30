@@ -1,8 +1,13 @@
 diff --git a/node_modules/expo-sqlite/web/SQLiteModule.ts b/node_modules/expo-sqlite/web/SQLiteModule.ts
-index a25679d..3a2a46b 100644
+index a25679d..54a0304 100644
 --- a/node_modules/expo-sqlite/web/SQLiteModule.ts
 +++ b/node_modules/expo-sqlite/web/SQLiteModule.ts
-@@ -18,9 +18,28 @@ let nextNativeDatabaseId = 0;
+@@ -14,13 +14,32 @@ import {
+ } from '../src/NativeStatement';
+ 
+ let worker: Worker | null = null;
++let pageLeft = false;
+ let nextNativeDatabaseId = 0;
  let nextNativeStatementId = 0;
  let nextNativeSessionId = 0;
  
@@ -14,10 +19,7 @@ index a25679d..3a2a46b 100644
 +  window.addEventListener('pagehide', (event) => {
 +    if (!event.persisted) return;
 +    current.terminate();
-+    // A sync call would otherwise spin until its timeout, waiting for a worker that is gone.
-+    current.postMessage = () => {
-+      throw new Error('Database closed: page left');
-+    };
++    pageLeft = true;
 +  });
 +  window.addEventListener('pageshow', (event) => {
 +    if (event.persisted) window.location.reload();
@@ -25,6 +27,8 @@ index a25679d..3a2a46b 100644
 +}
 +
  function getWorker(): Worker {
++  // A sync call would otherwise spin until its timeout, waiting for a worker that is gone.
++  if (pageLeft) throw new Error('Database closed: page left');
    if (!worker) {
      worker = new Worker(new URL('./worker', window.location.href));
 +    releaseOnPageCache(worker);
