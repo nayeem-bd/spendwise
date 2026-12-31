@@ -11,7 +11,7 @@ A Monefy-style monthly expense manager for **Web (PWA), Android and iOS** from o
 - Accounts in one place: wallets, savings with goals, loans, and your net worth; transfers and recurring transactions
 - A month that starts on your payday
 - Reports for a month or a year, CSV export, and CSV import from other apps
-- Shared wallets, receipt photos, daily and bill reminders, PIN / Face ID lock
+- Shared wallets, receipt photos, daily and bill reminders, PIN / Face ID lock, and a button to hide amounts in public
 - Reset or change your password, or delete your account and data
 - Native feel: haptics, iOS-style grouped cards, bottom tabs on phones, navigation rail on tablets, sidebar and two columns on desktop, dark mode
 
@@ -46,6 +46,8 @@ npx expo run:android        # Android emulator / device
 npx expo run:ios            # iOS simulator
 ```
 
+On Android, first run `adb reverse tcp:54321 tcp:54321`, so that `127.0.0.1` on the device reaches Supabase on your computer.
+
 Sign up on the login screen to create a local account.
 
 ## Commands
@@ -63,7 +65,7 @@ Sign up on the login screen to create a local account.
 | Web build (what Netlify runs) | `npm run build:web` → `dist/` |
 | Android preview APK | `npx eas-cli@latest build -p android --profile preview` |
 
-Run `npx tsc --noEmit` and the tests before every commit.
+Run `npm run typecheck` and the tests before every commit. GitHub Actions (`.github/workflows/test.yml`) runs the typecheck and the unit, backend and integration tests on every pull request and every push to `master`.
 
 ## Project layout
 
@@ -74,7 +76,8 @@ src/lib/db/       Drizzle schema, migrations, repositories
 src/lib/sync/     Outbox push, pull by server_seq, sync engine
 src/i18n/         English and Bangla strings
 supabase/         Migrations, seed, pgTAP tests
-scripts/          Web build (PWA tags + Workbox service worker)
+scripts/          Web build (PWA tags + Workbox service worker), database backup
+patches/          expo-sqlite fixes, applied by `npm install`: check them when upgrading Expo
 ```
 
 ## Deploy
