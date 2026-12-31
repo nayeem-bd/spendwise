@@ -59,10 +59,13 @@ export function listAccountsWithBalance(db: LocalDb, kind?: AccountKind, until?:
     .all() as AccountWithBalance[];
 }
 
+/** What the user's own accounts in `list` add up to: ones others shared with them count in their owner's total. */
+export const ownTotal = (list: AccountWithBalance[], userId: string): Poisha => addPoisha(...list.filter((a) => a.userId === userId).map((a) => a.balance));
+
 /** What the user's own wallets hold together: now, or at the end of `month` once it is over. Savings, loans and others' shared wallets are left out. */
 export function walletBalance(db: LocalDb, userId: string, month: string): Poisha {
   const until = month < monthOf(todayISO()) ? monthRange(month).end : undefined;
-  return addPoisha(...listAccountsWithBalance(db, 'regular', until).filter((a) => a.userId === userId).map((a) => a.balance));
+  return ownTotal(listAccountsWithBalance(db, 'regular', until), userId);
 }
 
 /** How far a savings goal is (1 = reached, can be more); null without one. */

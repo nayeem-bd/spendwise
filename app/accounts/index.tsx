@@ -11,10 +11,9 @@ import { Section } from '@/components/Section';
 import { useT } from '@/i18n/i18n';
 import { useFormat } from '@/i18n/useFormat';
 import { useUser } from '@/lib/auth/store';
-import { isRegular, listAccountsWithBalance, type AccountWithBalance } from '@/lib/db/repositories/accounts';
+import { isRegular, listAccountsWithBalance, ownTotal, type AccountWithBalance } from '@/lib/db/repositories/accounts';
 import { sharingSummary } from '@/lib/db/repositories/sharing';
 import { useLocalQuery } from '@/lib/db/useLocalQuery';
-import { addPoisha } from '@/utils/money';
 
 const create = (params: Record<string, string> = {}) => router.push({ pathname: '/accounts/edit', params: { id: 'new', ...params } });
 
@@ -29,8 +28,7 @@ export default function AccountsScreen() {
   const wallets = all.filter(isRegular);
   const savings = all.filter((a) => a.savings && !a.loan);
   const loans = all.filter((a) => a.loan);
-  // Your money: accounts others shared with you count in their total, not yours.
-  const total = (list: AccountWithBalance[]) => f.money(addPoisha(...list.filter((a) => a.userId === user.id).map((a) => a.balance)));
+  const total = (list: AccountWithBalance[]) => f.money(ownTotal(list, user.id));
   const sum = (list: AccountWithBalance[]) => (
     <Text variant="labelLarge" style={[styles.number, { color: theme.colors.onSurfaceVariant }]}>
       {total(list)}

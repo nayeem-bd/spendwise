@@ -1,4 +1,4 @@
-import { and, between, count, desc, eq, getTableColumns, gte, inArray, isNull, lte, ne, not, or, sql, sum, type SQL } from 'drizzle-orm';
+import { and, between, count, desc, eq, getTableColumns, gte, inArray, isNull, lte, not, or, sql, sum, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 
 import { monthRange } from '@/utils/date';
@@ -155,7 +155,6 @@ export type ListOptions = {
   scope?: 'main';
   /** Only rows from or to this account. */
   accountId?: string;
-  withoutIncome?: boolean;
 };
 
 /**
@@ -163,7 +162,7 @@ export type ListOptions = {
  * rows even if those were deleted.
  */
 export function listTransactions(db: LocalDb, options: ListOptions = {}): TransactionListItem[] {
-  const { month, limit = 1000, scope, accountId, withoutIncome } = options;
+  const { month, limit = 1000, scope, accountId } = options;
   const range = month ? monthRange(month) : null;
   return selectList(
     db,
@@ -171,7 +170,6 @@ export function listTransactions(db: LocalDb, options: ListOptions = {}): Transa
       range ? between(transactions.occurredOn, range.start, range.end) : undefined,
       scope === 'main' ? not(touchesHidden) : undefined,
       accountId ? onAccount(accountId) : undefined,
-      withoutIncome ? ne(transactions.type, 'income') : undefined,
     ),
     limit,
   );

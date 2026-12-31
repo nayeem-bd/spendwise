@@ -21,7 +21,7 @@ import { useUser } from '@/lib/auth/store';
 import { listAccountsWithBalance, owedLoans, walletBalance } from '@/lib/db/repositories/accounts';
 import { budgetStatuses } from '@/lib/db/repositories/budgets';
 import { categoryComparison, dailyExpense, monthTotals, spendingPace, type CategoryChange } from '@/lib/db/repositories/summary';
-import { listTransactions } from '@/lib/db/repositories/transactions';
+import { searchTransactions } from '@/lib/db/repositories/transactions';
 import { useT } from '@/i18n/i18n';
 import { useDisplayName } from '@/i18n/names';
 import { useFormat } from '@/i18n/useFormat';
@@ -53,7 +53,8 @@ export default function HomeScreen() {
   const compared = useLocalQuery((db) => categoryComparison(db, month), ['transactions', 'categories'], [month]);
   const byCategory = compared.filter((c) => c.total > 0);
   const firstSync = useSyncStore((s) => s.firstSync);
-  const recent = useLocalQuery((db) => listTransactions(db, { month, limit: 5, scope: 'main', withoutIncome: !showIncome }), ['transactions', 'categories', 'accounts'], [month, showIncome]);
+  const { start, end } = monthRange(month);
+  const recent = useLocalQuery((db) => searchTransactions(db, { from: start, to: end, scope: 'main', types: showIncome ? undefined : ['expense', 'transfer'] }, 5), ['transactions', 'categories', 'accounts'], [start, end, showIncome]);
   const { refreshing, onRefresh } = useSyncRefresh();
   // Fill small phones without overflowing; cap on tablets and desktop.
   const chartSize = expanded ? 280 : Math.max(168, Math.min(260, width - 180));

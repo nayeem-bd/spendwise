@@ -180,11 +180,6 @@ describe('savings accounts', () => {
     expect(monthTotals(db, '2026-10').expense).toBe(60150);
   });
 
-  it('listTransactions can leave out income', () => {
-    const types = listTransactions(db, { month: '2026-10', scope: 'main', withoutIncome: true }).map((r) => r.type);
-    expect(types).toEqual(['expense', 'expense', 'expense']);
-  });
-
   it('listTransactions leaves out savings rows in the main view only', () => {
     expect(listTransactions(db, { month: '2026-10', scope: 'main' }).length).toBe(4);
     expect(listTransactions(db, { month: '2026-10' }).length).toBe(7);
