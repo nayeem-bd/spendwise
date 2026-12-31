@@ -1,6 +1,7 @@
-import { and, asc, count, eq, getTableColumns, isNull, not, sql, type AnyColumn, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, isNull, not, sql } from 'drizzle-orm';
 
-import type { Poisha } from '@/utils/money';
+import { monthOf, monthRange, todayISO } from '@/utils/date';
+import { addPoisha, type Poisha } from '@/utils/money';
 
 import { newId } from '../id';
 import { accounts, transactions, type Account } from '../schema';
@@ -17,9 +18,6 @@ const notDeleted = isNull(accounts.deletedAt);
 const hiddenFlag = sql`(${accounts.savings} = 1 or ${accounts.loan} = 1)`;
 
 export const isRegular = (a: Partial<Pick<Account, 'savings' | 'loan'>> | undefined) => !!a && !a.savings && !a.loan;
-
-export const isHiddenAccount = (accountId: SQL | AnyColumn) =>
-  sql`exists (select 1 from ${accounts} where ${accounts.id} = ${accountId} and ${hiddenFlag})`;
 
 /**
  * True when the transaction's account or destination is a savings account (DPS,
@@ -42,14 +40,15 @@ export function listAccounts(db: LocalDb): Account[] {
     .all();
 }
 
-/** Balances are computed from transactions, never stored. All accounts, or only one kind. */
-export function listAccountsWithBalance(db: LocalDb, kind?: AccountKind): AccountWithBalance[] {
+/** Balances are computed from transactions, never stored. All accounts, or only one kind; `until` leaves out later transactions. */
+export function listAccountsWithBalance(db: LocalDb, kind?: AccountKind, until?: string): AccountWithBalance[] {
+  const counted = until ? sql`deleted_at is null and occurred_on <= ${until}` : sql`deleted_at is null`;
   // One pass over the transactions: joining them to each account scans them all once per account.
   const moved = sql`(
     select id, sum(amount) as total from (
-      select account_id as id, case when type = 'income' then amount else -amount end as amount from ${transactions} where deleted_at is null
+      select account_id as id, case when type = 'income' then amount else -amount end as amount from ${transactions} where ${counted}
       union all
-      select to_account_id, amount from ${transactions} where deleted_at is null and type = 'transfer'
+      select to_account_id, amount from ${transactions} where ${counted} and type = 'transfer'
     ) group by id) as moved`;
   return db
     .select({ ...getTableColumns(accounts), balance: sql<Poisha>`${accounts.initialBalance} + coalesce(moved.total, 0)`.mapWith(Number) })
@@ -58,6 +57,12 @@ export function listAccountsWithBalance(db: LocalDb, kind?: AccountKind): Accoun
     .where(and(notDeleted, eq(accounts.archived, false), kind && ofKind(kind)))
     .orderBy(asc(accounts.createdAt), asc(accounts.name))
     .all() as AccountWithBalance[];
+}
+
+/** What the user's own wallets hold together: now, or at the end of `month` once it is over. Savings, loans and others' shared wallets are left out. */
+export function walletBalance(db: LocalDb, userId: string, month: string): Poisha {
+  const until = month < monthOf(todayISO()) ? monthRange(month).end : undefined;
+  return addPoisha(...listAccountsWithBalance(db, 'regular', until).filter((a) => a.userId === userId).map((a) => a.balance));
 }
 
 /** How far a savings goal is (1 = reached, can be more); null without one. */

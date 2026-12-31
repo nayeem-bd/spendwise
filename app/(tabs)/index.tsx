@@ -18,7 +18,7 @@ import { Legend } from '@/components/Legend';
 import { UpcomingBills } from '@/components/UpcomingBills';
 import { EmptyState } from '@/components/EmptyState';
 import { useUser } from '@/lib/auth/store';
-import { listAccountsWithBalance, owedLoans } from '@/lib/db/repositories/accounts';
+import { listAccountsWithBalance, owedLoans, walletBalance } from '@/lib/db/repositories/accounts';
 import { budgetStatuses } from '@/lib/db/repositories/budgets';
 import { categoryComparison, dailyExpense, monthTotals, spendingPace, type CategoryChange } from '@/lib/db/repositories/summary';
 import { listTransactions } from '@/lib/db/repositories/transactions';
@@ -29,6 +29,7 @@ import { sharingSummary } from '@/lib/db/repositories/sharing';
 import { openTransactions } from '@/lib/nav';
 import { useSyncStore } from '@/lib/sync/store';
 import { useLocalQuery } from '@/lib/db/useLocalQuery';
+import { useHomeIncomeStore } from '@/store/homeIncome';
 import { useMonthStore } from '@/store/month';
 import { FALLBACK_COLOR, moneyColors } from '@/theme';
 import { daysLeftInMonth, monthRange, todayISO } from '@/utils/date';
@@ -44,12 +45,15 @@ export default function HomeScreen() {
   const f = useFormat();
   const name = useDisplayName();
   const { width, expanded } = useWindowClass();
+  const user = useUser();
   const month = useMonthStore((s) => s.month);
+  const showIncome = useHomeIncomeStore((s) => s.shown);
   const totals = useLocalQuery((db) => monthTotals(db, month), ['transactions'], [month]);
+  const balance = useLocalQuery((db) => walletBalance(db, user.id, month), ['accounts', 'transactions'], [month, user.id]);
   const compared = useLocalQuery((db) => categoryComparison(db, month), ['transactions', 'categories'], [month]);
   const byCategory = compared.filter((c) => c.total > 0);
   const firstSync = useSyncStore((s) => s.firstSync);
-  const recent = useLocalQuery((db) => listTransactions(db, { month, limit: 5, scope: 'main' }), ['transactions', 'categories', 'accounts'], [month]);
+  const recent = useLocalQuery((db) => listTransactions(db, { month, limit: 5, scope: 'main', withoutIncome: !showIncome }), ['transactions', 'categories', 'accounts'], [month, showIncome]);
   const { refreshing, onRefresh } = useSyncRefresh();
   // Fill small phones without overflowing; cap on tablets and desktop.
   const chartSize = expanded ? 280 : Math.max(168, Math.min(260, width - 180));
@@ -86,7 +90,7 @@ export default function HomeScreen() {
           </View>
         )}
       </View>
-      <MonthTotals totals={totals} onCard={expanded} />
+      <MonthTotals totals={totals} balance={balance} showIncome={showIncome} onCard={expanded} />
       <PaceRow month={month} onCard={expanded} />
     </>
   );
@@ -135,7 +139,7 @@ export default function HomeScreen() {
           <View style={page.column}>
             <OwedCard style={styles.flush} />
             <Wallets style={styles.flush} />
-            <UpcomingBills limit={3} style={styles.flush} />
+            <UpcomingBills limit={3} showIncome={showIncome} style={styles.flush} />
             {breakdown}
             {recentList}
           </View>
@@ -150,7 +154,7 @@ export default function HomeScreen() {
         <OwedCard />
         {overview}
         <Wallets />
-        <UpcomingBills limit={3} />
+        <UpcomingBills limit={3} showIncome={showIncome} />
         {breakdown}
         {recentList}
       </ScrollView>
