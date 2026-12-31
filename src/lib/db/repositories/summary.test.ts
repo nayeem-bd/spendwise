@@ -1,11 +1,12 @@
 import { createTestDb } from '@/test/testDb';
+import { setMonthStartDay } from '@/utils/date';
 import type { Poisha } from '@/utils/money';
 
 import { defaultRowId } from '../defaults';
 import { outbox } from '../schema';
 import { seedDefaults } from '../seed';
 import type { LocalDb } from '../types';
-import { createAccount, listAccountsWithBalance, owedLoans } from './accounts';
+import { createAccount, listAccountsWithBalance, owedLoans, walletBalance } from './accounts';
 import { deleteCategory } from './categories';
 import { categoryComparison, dailyExpense, expenseByCategory, frequentNotes, monthlyTrend, monthTotals, spendingPace } from './summary';
 import { deleteTransaction, listTransactions, saveSpentLoan, saveTransaction, type EntryInput } from './transactions';
@@ -15,6 +16,9 @@ const food = defaultRowId(USER, 'category', 'food');
 const transport = defaultRowId(USER, 'category', 'transport');
 const salary = defaultRowId(USER, 'category', 'salary');
 const cash = defaultRowId(USER, 'account', 'cash');
+
+/** What the rows in beforeEach leave in the wallets at the end of October. */
+const OCT_END = 5000000 - 60050 - 99999;
 
 let db: LocalDb;
 const add = (type: 'expense' | 'income', amount: number, categoryId: string, occurredOn = '2026-10-15') =>
@@ -40,11 +44,37 @@ beforeEach(() => {
 });
 
 it('monthTotals counts only that month and ignores deleted rows', () => {
-  expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, expense: 60050, saved: 0, balance: 5000000 - 60050 });
+  expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, expense: 60050 });
 });
 
 it('monthTotals for an empty month is zero', () => {
-  expect(monthTotals(db, '2025-01')).toEqual({ income: 0, expense: 0, saved: 0, balance: 0 });
+  expect(monthTotals(db, '2025-01')).toEqual({ income: 0, expense: 0 });
+});
+
+describe('walletBalance', () => {
+  beforeEach(() => jest.useFakeTimers({ now: new Date(2026, 10, 15) })); // 15 Nov 2026
+  afterEach(() => {
+    jest.useRealTimers();
+    setMonthStartDay(1);
+  });
+
+  it('is what the wallets hold now, or held at the end of an earlier month', () => {
+    const wallet = { initialBalance: 1000 as Poisha, icon: 'wallet', color: '#000' };
+    createAccount(db, USER, { ...wallet, name: 'Nagad' });
+    createAccount(db, USER, { ...wallet, name: 'DPS', savings: true });
+    createAccount(db, USER, { ...wallet, name: 'Rahim', loan: true });
+    createAccount(db, 'someone-else', { ...wallet, name: 'Shared with me' });
+    const now = OCT_END + 1000 - 77777;
+    expect(walletBalance(db, USER, '2026-09')).toBe(1000 - 99999);
+    expect(walletBalance(db, USER, '2026-10')).toBe(OCT_END + 1000);
+    expect(walletBalance(db, USER, '2026-11')).toBe(now);
+    expect(walletBalance(db, USER, '2026-12')).toBe(now);
+  });
+
+  it('ends a month on the day before the next one starts', () => {
+    setMonthStartDay(10); // October is 10 Oct – 9 Nov, so the expense of 1 Nov is in it
+    expect(walletBalance(db, USER, '2026-10')).toBe(OCT_END - 77777);
+  });
 });
 
 it('expenseByCategory sorts biggest first and counts transactions', () => {
@@ -88,7 +118,7 @@ it('transfers are left out of monthly totals and the category breakdown', () => 
     note: null,
     occurredOn: '2026-10-10',
   });
-  expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, expense: 60050, saved: 0, balance: 5000000 - 60050 });
+  expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, expense: 60050 });
   expect(expenseByCategory(db, '2026-10')).toHaveLength(2);
 });
 
@@ -131,18 +161,18 @@ describe('savings accounts', () => {
   });
 
   it('are left out of income, expense, categories, trend and daily spending', () => {
-    expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, expense: 60050, saved: 500000, balance: 5000000 - 60050 - 500000 });
+    expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, expense: 60050 });
     expect(expenseByCategory(db, '2026-10').find((c) => c.categoryId === food)?.total).toBe(50050);
     expect(monthlyTrend(db, '2026-10', 1)).toEqual([{ month: '2026-10', income: 5000000, expense: 60050 }]);
     expect(dailyExpense(db, '2026-10')[5]).toBe(0);
   });
 
-  it('money moved into savings leaves the balance, and comes back when withdrawn', () => {
+  it('money moved into savings leaves the wallets, and comes back when withdrawn', () => {
     saveTransaction(db, USER, { type: 'transfer', amount: 200000 as Poisha, accountId: dps, toAccountId: cash, note: null, occurredOn: '2026-10-20' });
     const other = createAccount(db, USER, { name: 'FDR', initialBalance: 0 as Poisha, icon: 'bank', color: '#000', savings: true }).id;
     saveTransaction(db, USER, { type: 'transfer', amount: 99999 as Poisha, accountId: dps, toAccountId: other, note: null, occurredOn: '2026-10-21' });
-    expect(monthTotals(db, '2026-10')).toMatchObject({ expense: 60050, saved: 300000, balance: 5000000 - 60050 - 300000 });
-    expect(monthTotals(db, '2026-11').saved).toBe(0);
+    expect(monthTotals(db, '2026-10').expense).toBe(60050);
+    expect(walletBalance(db, USER, '2026-10')).toBe(OCT_END - 300000);
   });
 
   it('a row whose account is gone still counts in the main view', () => {
@@ -169,7 +199,8 @@ describe('loans', () => {
   it('lending leaves income and expense alone, lowers the balance; being paid back raises it', () => {
     transfer(500000, cash, rahim);
     transfer(200000, rahim, cash, '2026-10-20');
-    expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, expense: 60050, saved: 300000, balance: 5000000 - 60050 - 300000 });
+    expect(monthTotals(db, '2026-10')).toEqual({ income: 5000000, expense: 60050 });
+    expect(walletBalance(db, USER, '2026-10')).toBe(OCT_END - 300000);
     expect(listAccountsWithBalance(db, 'loans').map((a) => [a.name, a.balance])).toEqual([['Rahim', 300000]]);
     expect(listAccountsWithBalance(db, 'regular').map((a) => a.name)).not.toContain('Rahim');
     expect(listTransactions(db, { accountId: rahim }).length).toBe(2);
@@ -180,14 +211,15 @@ describe('loans', () => {
     const cashBalance = () => listAccountsWithBalance(db, 'regular').find((a) => a.id === cash)!.balance;
     const owed = () => listAccountsWithBalance(db, 'loans').map((a) => a.balance);
     const before = cashBalance();
-    const balance = monthTotals(db, '2026-10').balance;
+    const balance = walletBalance(db, USER, '2026-10');
     saveSpentLoan(db, USER, { amount: 500000 as Poisha, accountId: cash, categoryId: food, note: null, occurredOn: '2026-10-05' }, rahim);
     expect(owed()).toEqual([-500000]);
     const loans = listAccountsWithBalance(db, 'loans');
     expect(owedLoans(loans, USER).map((a) => a.id)).toEqual([rahim]);
     expect(owedLoans(loans, 'someone-else')).toEqual([]);
     expect(cashBalance()).toBe(before);
-    expect(monthTotals(db, '2026-10')).toMatchObject({ expense: 560050, balance });
+    expect(monthTotals(db, '2026-10').expense).toBe(560050);
+    expect(walletBalance(db, USER, '2026-10')).toBe(balance);
     expect(expenseByCategory(db, '2026-10').find((c) => c.categoryId === food)?.total).toBe(550050);
     transfer(500000, cash, rahim, '2026-11-05');
     expect(owed()).toEqual([0]);
@@ -208,7 +240,8 @@ describe('loans', () => {
     const dps = createAccount(db, USER, { name: 'DPS', initialBalance: 1000000 as Poisha, icon: 'piggy-bank', color: '#000', savings: true }).id;
     const dpsLoan = createAccount(db, USER, { name: 'DPS loan', initialBalance: 0 as Poisha, icon: 'handshake', color: '#000', savings: true, loan: true }).id;
     transfer(400000, dpsLoan, cash);
-    expect(monthTotals(db, '2026-10')).toMatchObject({ expense: 60050, saved: -400000, balance: 5000000 - 60050 + 400000 });
+    expect(monthTotals(db, '2026-10').expense).toBe(60050);
+    expect(walletBalance(db, USER, '2026-10')).toBe(OCT_END + 400000);
     expect(listAccountsWithBalance(db, 'savings').map((a) => [a.id, a.balance])).toEqual([[dps, 1000000]]);
     expect(listAccountsWithBalance(db, 'loans').map((a) => [a.id, a.balance])).toEqual([[rahim, 0], [dpsLoan, -400000]]);
   });

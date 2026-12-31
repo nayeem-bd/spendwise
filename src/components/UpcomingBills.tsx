@@ -14,13 +14,14 @@ import { IconBadge } from './IconBadge';
 import { Section } from './Section';
 
 /** What repeating transactions will add in the next 30 days. Nothing when there is nothing due. */
-export function UpcomingBills({ limit, style }: { limit?: number; style?: object | false }) {
+export function UpcomingBills({ limit, showIncome = true, style }: { limit?: number; showIncome?: boolean; style?: object | false }) {
   const { t } = useT();
   const f = useFormat();
   const name = useDisplayName();
   const theme = useTheme();
   const today = todayISO();
-  const all = useLocalQuery((db) => upcomingOccurrences(db, today), ['recurring_rules', 'categories', 'accounts'], [today]);
+  const all = useLocalQuery((db) => upcomingOccurrences(db, today), ['recurring_rules', 'categories', 'accounts'], [today])
+    .filter(({ rule }) => showIncome || rule.template.type !== 'income');
   if (all.length === 0) return null;
   return (
     <Section title={t('upcoming.title')} separators style={style}>

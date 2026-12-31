@@ -1,19 +1,16 @@
 import { and, between, count, desc, eq, gte, isNotNull, isNull, like, max, not, sql, sum } from 'drizzle-orm';
 
 import { addMonths, daysBetween, monthOf, monthRange, monthStartDay } from '@/utils/date';
-import { addPoisha, type Poisha } from '@/utils/money';
+import type { Poisha } from '@/utils/money';
 
 import { categories, transactions } from '../schema';
-import { isHiddenAccount, touchesHidden } from './accounts';
+import { touchesHidden } from './accounts';
 import type { LocalDb } from '../types';
 
 // Totals are always computed from transactions, never stored.
 // Rows on savings accounts (DPS, emergency fund…) and loans are left out of every total.
 
-/**
- * `saved`: net money moved from regular wallets into savings accounts and loans. `balance` is what's left of it all.
- */
-export type MonthTotals = { income: Poisha; expense: Poisha; saved: Poisha; balance: Poisha };
+export type MonthTotals = { income: Poisha; expense: Poisha };
 
 export type CategoryTotal = {
   categoryId: string | null;
@@ -38,26 +35,7 @@ export function monthTotals(db: LocalDb, month: string): MonthTotals {
     .groupBy(transactions.type)
     .all();
   const get = (type: 'income' | 'expense') => (rows.find((r) => r.type === type)?.total ?? 0) as Poisha;
-  const income = get('income');
-  const expense = get('expense');
-  const saved = savedInMonth(db, month);
-  return { income, expense, saved, balance: addPoisha(income, -expense as Poisha, -saved as Poisha) };
-}
-
-/** Transfers into savings or loans minus transfers back out (lending lowers it, borrowing raises it). Not expenses, but the money is no longer left to spend. */
-function savedInMonth(db: LocalDb, month: string): Poisha {
-  const { start, end } = monthRange(month);
-  const row = db
-    .select({
-      total: sql<number>`coalesce(sum(case
-        when ${isHiddenAccount(transactions.toAccountId)} and not ${isHiddenAccount(transactions.accountId)} then ${transactions.amount}
-        when ${isHiddenAccount(transactions.accountId)} and not ${isHiddenAccount(transactions.toAccountId)} then -${transactions.amount}
-        else 0 end), 0)`.mapWith(Number),
-    })
-    .from(transactions)
-    .where(and(isNull(transactions.deletedAt), eq(transactions.type, 'transfer'), between(transactions.occurredOn, start, end)))
-    .get();
-  return (row?.total ?? 0) as Poisha;
+  return { income: get('income'), expense: get('expense') };
 }
 
 /** Expense (or income) per category from `month` to `endMonth`, biggest first. Deleted categories keep their name. */

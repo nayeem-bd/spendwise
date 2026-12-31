@@ -21,6 +21,7 @@ import { canUseAppLock, setAppLock, useLockStore } from '@/lib/lock/lock';
 import { REMINDER_TIMES, remindersSupported, setReminder, useReminderStore } from '@/lib/reminder/reminder';
 import { syncNow } from '@/lib/sync/syncEngine';
 import { useMonthStore } from '@/store/month';
+import { setHomeIncome, useHomeIncomeStore } from '@/store/homeIncome';
 import { saveMonthStart } from '@/store/monthStart';
 import { showNotice } from '@/store/notice';
 import { setQuickSave, useQuickSaveStore } from '@/store/quickSave';
@@ -37,6 +38,7 @@ export default function SettingsScreen() {
   const startDay = useMonthStore((st) => st.startDay);
   const [pickDay, setPickDay] = useState(false);
   const [passwordFor, setPasswordFor] = useState<'change' | 'delete' | null>(null);
+  const homeIncome = useHomeIncomeStore((st) => st.shown);
   const quickSave = useQuickSaveStore((st) => st.on);
   const [crashes] = useState(readCrashes);
   const lockEnabled = useLockStore((st) => st.enabled);
@@ -157,6 +159,13 @@ export default function SettingsScreen() {
             { value: 'light', label: t('settings.themeLight'), icon: 'white-balance-sunny' },
             { value: 'dark', label: t('settings.themeDark'), icon: 'weather-night' },
           ]}
+        />
+        <SwitchRow
+          title={t('settings.homeIncome')}
+          description={t('settings.homeIncomeHint')}
+          left={rowIcon('cash-plus')}
+          value={homeIncome}
+          onChange={setHomeIncome}
         />
       </Section>
       <Section title={t('settings.language')}>

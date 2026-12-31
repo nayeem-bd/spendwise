@@ -23,6 +23,7 @@ import { goBack } from '@/lib/nav';
 import { openedLink } from '@/lib/supabase';
 import { loadMonthStart } from '@/store/monthStart';
 import { showNotice } from '@/store/notice';
+import { loadHomeIncome } from '@/store/homeIncome';
 import { loadQuickSave } from '@/store/quickSave';
 import { NoticeSnackbar } from '@/components/NoticeSnackbar';
 import { UpdateSnackbar } from '@/components/UpdateSnackbar';
@@ -84,6 +85,7 @@ function AppStack() {
     loadPrivacyPreference();
     loadLanguage();
     loadQuickSave();
+    loadHomeIncome();
     loadMonthStart();
     initAppLock();
     if (openedLink === 'expired') showNotice(translate('auth.linkExpired'));

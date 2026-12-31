@@ -75,7 +75,7 @@ function YearReport() {
         </Text>
         <IconButton icon="chevron-right" accessibilityLabel={t('date.nextYear')} disabled={year >= current} onPress={() => setYear(year + 1)} />
       </View>
-      <MonthTotals totals={{ ...totals, balance: addPoisha(totals.income, -totals.expense as Poisha) }} balanceLabel={t('reports.net')} />
+      <MonthTotals totals={totals} />
       <Section title={t('reports.byMonth')} style={flush}>
         <View style={styles.chart}>
           <TrendChart key={year} data={trend} selected={year === current ? monthOf(todayISO()) : last} />
